@@ -3222,6 +3222,8 @@
       gap: 10px;
       pointer-events: none; /* only individual cards intercept clicks */
     }
+    /* on the sign-in screen the loading card sits in the middle of the page */
+    #bgDock.bg-center { top: 50%; left: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); align-items: center; }
     .bg-card {
       pointer-events: auto;
       width: min(88vw, 340px);

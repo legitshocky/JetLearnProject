@@ -20,7 +20,6 @@ var TPW = {
   REJECT_AFTER_HOURS: 48,
   NO_START_TASK_DAYS: 14,
   DIGEST_EVERY_DAYS: 2,
-  SHEET_MANAGERS: 'TP Managers',
   SHEET_ACTIVITY: 'Upskill Activity',
   OPEN: ['Requested', 'Started', 'Verifying', 'Rejected']
 };
@@ -109,29 +108,100 @@ function _tpwLog(req, by, role, action, from, to, detail) {
   } catch (e) { Logger.log('[tpw] activity log failed: ' + e.message); }
 }
 
-function _tpwManagersSheet() {
-  var sh = getOrCreateAppDataSheet(TPW.SHEET_MANAGERS);
-  if (sh.getLastRow() === 0) {
-    sh.appendRow(['Name', 'Email', 'Active', 'Invited At', 'Added By', 'Added At', 'Last Login', 'HubSpot Owner ID', 'First Login']);
-    try { sh.getRange(1, 1, 1, 9).setFontWeight('bold'); sh.setFrozenRows(1); } catch (e) {}
-  } else if (!String(sh.getRange(1, 8).getValue() || '').trim()) {
-    sh.getRange(1, 8, 1, 2).setValues([['HubSpot Owner ID', 'First Login']]);
+// ───────────────────────────── team directory sheet (the source of truth for TP + CLS managers) ─────────────────────────────
+// The "TP/CLS Data" tab (looked for in the Migration, App Data, Persona and Audit spreadsheets) with the columns: <name> | Email | Status | HS ID | Team (TP or CLS).
+// The team keeps it up to date there; the app only adds three columns on the right for its own use: Invited At, First Login, Last Login.
+var TPW_DIR_CANDIDATES = ['TP/CLS Data', 'CLS Data', 'Team Directory'];
+
+function _tpwHeaderKey(h) { return String(h || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+function _tpwDirectoryInfo() {
+  var props = PropertiesService.getScriptProperties();
+  var names = [];
+  var saved = props.getProperty('TPW_DIRECTORY_SHEET');
+  if (saved) names.push(saved);
+  TPW_DIR_CANDIDATES.forEach(function(n) { if (names.indexOf(n) === -1) names.push(n); });
+  var pick = function(sh) {
+    if (!sh || sh.getLastRow() < 1) return null;
+    var head = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0];
+    var cols = { name: 0, email: -1, status: -1, hs: -1, team: -1, slack: -1, invited: -1, first: -1, last: -1 };
+    head.forEach(function(h, i) {
+      var k = _tpwHeaderKey(h);
+      if (/^e?mail/.test(k) && cols.email < 0) cols.email = i;
+      else if (k === 'status' && cols.status < 0) cols.status = i;
+      else if ((k === 'hsid' || k === 'hubspotid' || k === 'hubspotownerid') && cols.hs < 0) cols.hs = i;
+      else if (k === 'team' && cols.team < 0) cols.team = i;
+      else if ((k === 'slackid' || k === 'slackuserid') && cols.slack < 0) cols.slack = i;
+      else if (k === 'invitedat' && cols.invited < 0) cols.invited = i;
+      else if (k === 'firstlogin' && cols.first < 0) cols.first = i;
+      else if (k === 'lastlogin' && cols.last < 0) cols.last = i;
+    });
+    if (cols.email < 0 || cols.team < 0) return null;
+    return { sheet: sh, cols: cols, head: head };
+  };
+  var ids = [CONFIG.MIGRATION_SHEET_ID, CONFIG.APP_DATA_SHEET_ID, CONFIG.PERSONA_SHEET_ID, CONFIG.AUDIT_SHEET_ID].filter(function(x, i, a) { return x && a.indexOf(x) === i; });
+  var found = null;
+  for (var k = 0; k < ids.length && !found; k++) {
+    var ss;
+    try { ss = _getSpreadsheet(ids[k]); } catch (e) { continue; }
+    for (var i = 0; i < names.length && !found; i++) {
+      var f = pick(ss.getSheetByName(names[i]));
+      if (f) { f.ssId = ids[k]; found = f; }
+    }
   }
-  return sh;
+  if (!found) return null;
+  try { props.setProperty('TPW_DIRECTORY_SHEET', found.sheet.getName()); } catch (e2) {}
+  // the app's own columns, added on the right the first time
+  var sh = found.sheet, cols = found.cols, nextCol = Math.max(sh.getLastColumn(), found.head.length);
+  // Slack ID is left blank on purpose: fill it in whenever Slack DMs for reminders are wanted (not used yet)
+  [['slack', 'Slack ID'], ['invited', 'Invited At'], ['first', 'First Login'], ['last', 'Last Login']].forEach(function(p) {
+    if (cols[p[0]] < 0) { nextCol++; sh.getRange(1, nextCol).setValue(p[1]); cols[p[0]] = nextCol - 1; }
+  });
+  return found;
 }
 
-function _tpwReadManagers() {
-  var sh = _tpwManagersSheet();
-  var vals = sh.getDataRange().getValues();
+function _tpwDirectoryUrl() {
+  try {
+    var info = _tpwDirectoryInfo();
+    if (!info) return '';
+    return 'https://docs.google.com/spreadsheets/d/' + info.ssId + '/edit#gid=' + info.sheet.getSheetId();
+  } catch (e) { return ''; }
+}
+
+// All rows of the directory: [{ row, name, email, active, hubspotId, team ('TP' | 'CLS' | ...), invitedAt, firstLogin, lastLogin }]
+function _tpwReadDirectory() {
+  var info = _tpwDirectoryInfo();
+  if (!info) return [];
+  var c = info.cols;
+  var vals = info.sheet.getDataRange().getValues();
   var out = [];
   for (var i = 1; i < vals.length; i++) {
-    var name = String(vals[i][0] || '').trim(), email = String(vals[i][1] || '').trim().toLowerCase();
+    var r = vals[i];
+    var name = String(r[0] || '').trim(), email = String(r[c.email] || '').trim().toLowerCase();
     if (!name && !email) continue;
-    out.push({ row: i + 1, name: name, email: email, active: /^(yes|true|y|1)$/i.test(String(vals[i][2] || '').trim()),
-      invitedAt: _tpwIso(vals[i][3]), addedBy: String(vals[i][4] || ''), addedAt: _tpwIso(vals[i][5]), lastLogin: _tpwIso(vals[i][6]),
-      hubspotId: String(vals[i][7] || '').trim(), firstLogin: _tpwIso(vals[i][8]) });
+    var status = c.status >= 0 ? String(r[c.status] || '').trim().toLowerCase() : 'active';
+    out.push({
+      row: i + 1, name: name, email: email,
+      active: status === '' ? false : /^(active|yes|true|y|1)$/.test(status),
+      status: c.status >= 0 ? String(r[c.status] || '').trim() : 'Active',
+      hubspotId: c.hs >= 0 ? String(r[c.hs] || '').trim() : '',
+      team: String(r[c.team] || '').trim().toUpperCase(),
+      slackId: c.slack >= 0 ? String(r[c.slack] || '').trim() : '',
+      invitedAt: _tpwIso(r[c.invited]), firstLogin: _tpwIso(r[c.first]), lastLogin: _tpwIso(r[c.last]),
+      addedBy: '', addedAt: ''
+    });
   }
   return out;
+}
+
+function _tpwReadManagers() { return _tpwReadDirectory().filter(function(m) { return m.team === 'TP'; }); }
+function _tpwReadClsTeam() { return _tpwReadDirectory().filter(function(m) { return m.team === 'CLS'; }); }
+
+function _tpwDirSet(row, key, value) {
+  var info = _tpwDirectoryInfo();
+  if (!info) return;
+  var col = info.cols[key];
+  if (col >= 0) info.sheet.getRange(row, col + 1).setValue(value);
 }
 
 // Used by the sign-in functions: is this email an ACTIVE TP manager? (returns the manager row or null)
@@ -151,9 +221,8 @@ function _tpwTouchManagerLogin(email) {
     var list = _tpwReadManagers();
     for (var i = 0; i < list.length; i++) {
       if (list[i].email === e) {
-        var sh = _tpwManagersSheet();
-        sh.getRange(list[i].row, 7).setValue(new Date());
-        if (!list[i].firstLogin) sh.getRange(list[i].row, 9).setValue(new Date());
+        _tpwDirSet(list[i].row, 'last', new Date());
+        if (!list[i].firstLogin) _tpwDirSet(list[i].row, 'first', new Date());
         return;
       }
     }
@@ -194,12 +263,21 @@ function _tpwTeacherDirectory() {
   });
 }
 
+// The TP managers who can be looked at / picked: Team = TP and Status = Active in the team sheet. (Falls back to every manager name the
+// app knows only when the team sheet cannot be read.)
+function _tpwActiveManagerNames() {
+  try {
+    var act = _tpwReadManagers().filter(function(m) { return m.active; }).map(function(m) { return m.name; });
+    if (act.length) return act.sort(function(a, b) { return a.localeCompare(b); });
+  } catch (e) {}
+  return _tpwAllManagerNames();
+}
+
 function _tpwAllManagerNames(dir) {
   var seen = {}, out = [];
   var add = function(n) { var k = _tpwNorm(n); if (k && !seen[k]) { seen[k] = true; out.push(String(n).trim()); } };
   _tpwReadManagers().forEach(function(m) { add(m.name); });
   (dir || _tpwTeacherDirectory()).forEach(function(t) { add(t.manager); });
-  try { getTPManagers().forEach(add); } catch (e) {}
   return out.sort();
 }
 
@@ -441,14 +519,15 @@ function tpwBootstrap(token, viewAs) {
       rejectAfterHours: TPW.REJECT_AFTER_HOURS, noStartDays: TPW.NO_START_TASK_DAYS };
     if (ctx.isAdmin) {
       var dir = _tpwTeacherDirectory();
-      out.managers = _tpwAllManagerNames(dir);
+      out.managers = _tpwActiveManagerNames();          // view-as picker + sign-in chooser: active TP managers only
+      out.managersAll = _tpwAllManagerNames(dir);       // the request filter also keeps managers who are no longer active
       out.teachers = dir.filter(function(t) { return ['Active', 'EWS', 'Friendly'].indexOf(t.status) > -1; }).map(function(t) { return { name: t.name, manager: t.manager }; })
         .sort(function(a, b) { return a.name.localeCompare(b.name); });
       try { out.courses = getCourseNames(); } catch (e) { out.courses = []; }
     } else {
       out.teacherCount = Object.keys(ctx.scope).length;
     }
-    if (ctx.viewingAs) { out.viewingAs = ctx.name; out.realAdmin = true; out.managers = _tpwAllManagerNames(); }
+    if (ctx.viewingAs) { out.viewingAs = ctx.name; out.realAdmin = true; out.managers = _tpwActiveManagerNames(); out.managersAll = _tpwAllManagerNames(); }
     if (ctx.isAdmin) out.realAdmin = true;
     return out;
   } catch (e) {
@@ -638,12 +717,14 @@ function tpwListManagers(token) {
   try {
     var ctx = _tpwCtx(token);
     if (!ctx.ok || !ctx.isAdmin) return { success: false, message: 'Admin only.' };
+    var info = _tpwDirectoryInfo();
+    if (!info) return { success: false, message: 'The team sheet was not found. It needs a tab named "TP/CLS Data" with the columns: name, Email, Status, HS ID, Team.' };
     var mgrs = _tpwReadManagers();
+    var cls = _tpwReadClsTeam();
     var dir = _tpwTeacherDirectory();
     var reqs = _tpwReadRequests().filter(function(r) { return r.source !== 'Test'; });
     var usage = _usageIndex();
     var iso = function(d) { return d ? d.toISOString() : ''; };
-    var hsFor = function(name) { try { return getHubSpotOwnerIdByName(name) || ''; } catch (e) { return ''; } };
     mgrs.forEach(function(m) {
       m.teacherCount = Object.keys(_tpwScopeFor(m, dir)).length;
       var mine = reqs.filter(function(r) { return _tpwNorm(r.manager) === _tpwNorm(m.name); });
@@ -651,22 +732,20 @@ function tpwListManagers(token) {
       m.needsAction = mine.filter(function(r) { return r.status === 'Requested' || r.status === 'Rejected'; }).length;
       var u = _usageFor(usage, m.email, m.name);
       if (u) { m.firstLogin = m.firstLogin || iso(u.first); m.lastLogin = iso(u.last) || m.lastLogin; m.logins = u.total; } else m.logins = 0;
-      m.hubspotDetected = hsFor(m.name);
     });
-    // every manager name the app knows about that is not in the TP Managers sheet yet (Teacher Data, Persona sheet, the old hard-coded list)
-    var listed = {};
-    mgrs.forEach(function(m) { listed[_tpwNorm(m.name)] = true; });
+    // manager names that appear on teachers (Teacher Data / Persona sheet) but are not in the sheet's TP or CLS list
+    var known = {};
+    _tpwReadDirectory().forEach(function(m) { known[_tpwNorm(m.name)] = true; });
     var unlisted = {};
-    _tpwAllManagerNames(dir).forEach(function(n) {
-      var k = _tpwNorm(n);
-      if (!listed[k]) unlisted[k] = { name: n, email: '', teacherCount: 0, hubspotDetected: hsFor(n) };
-    });
     dir.forEach(function(t) {
       var k = _tpwNorm(t.manager);
-      if (k && unlisted[k]) { unlisted[k].teacherCount++; if (!unlisted[k].email && t.tpEmail) unlisted[k].email = t.tpEmail; }
+      if (!k || known[k]) return;
+      if (!unlisted[k]) unlisted[k] = { name: t.manager, email: t.tpEmail || '', teacherCount: 0 };
+      unlisted[k].teacherCount++;
+      if (!unlisted[k].email && t.tpEmail) unlisted[k].email = t.tpEmail;
     });
     var ul = Object.keys(unlisted).map(function(k) { return unlisted[k]; }).sort(function(a, b) { return b.teacherCount - a.teacherCount; });
-    return { success: true, managers: mgrs, unlisted: ul, automation: tpwAutomationStatus() };
+    return { success: true, managers: mgrs, cls: cls, unlisted: ul, sheetUrl: _tpwDirectoryUrl(), sheetName: info.sheet.getName(), automation: tpwAutomationStatus() };
   } catch (e) { return { success: false, message: e.message }; }
 }
 
@@ -694,28 +773,36 @@ function _tpwEnsureProfile(email, name, active) {
   } catch (e) { Logger.log('[tpw] _tpwEnsureProfile: ' + e.message); }
 }
 
-// Add or update a TP manager. active=true also creates / updates their login profile (role TP Manager).
+// Add or update a TP manager row in the team sheet. (The Settings page is read-only now — the team edits the sheet itself.)
 function tpwSaveManager(token, m) {
   try {
     var ctx = _tpwCtx(token);
     if (!ctx.ok || !ctx.isAdmin) return { success: false, message: 'Admin only.' };
     var name = String(m.name || '').trim(), email = String(m.email || '').trim().toLowerCase();
-    if (!name) return { success: false, message: 'Name is required (it must match the Manager column in Teacher Data).' };
+    if (!name) return { success: false, message: 'Name is required.' };
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { success: false, message: 'Enter a valid email address.' };
     var active = !!m.active;
     return _tpwWithLock(function() {
-      var sh = _tpwManagersSheet();
-      var list = _tpwReadManagers();
-      var hit = list.filter(function(x) { return x.email === email || _tpwNorm(x.name) === _tpwNorm(name); })[0];
-      var hsId = String(m.hubspotId || '').trim();
+      var info = _tpwDirectoryInfo();
+      if (!info) return { success: false, message: 'The team sheet was not found.' };
+      var hit = _tpwReadDirectory().filter(function(x) { return x.email === email; })[0];
+      var c = info.cols;
       if (hit) {
-        sh.getRange(hit.row, 1, 1, 3).setValues([[name, email, active ? 'Yes' : 'No']]);
-        if (m.hubspotId !== undefined) sh.getRange(hit.row, 8).setValue(hsId);
+        info.sheet.getRange(hit.row, 1).setValue(name);
+        if (c.status >= 0) info.sheet.getRange(hit.row, c.status + 1).setValue(active ? 'Active' : 'Inactive');
+        if (c.hs >= 0 && m.hubspotId !== undefined) info.sheet.getRange(hit.row, c.hs + 1).setValue(String(m.hubspotId || ''));
+        if (c.team >= 0) info.sheet.getRange(hit.row, c.team + 1).setValue('TP');
       } else {
-        sh.appendRow([name, email, active ? 'Yes' : 'No', '', ctx.name || ctx.email, new Date(), '', hsId, '']);
+        var row = new Array(Math.max(info.sheet.getLastColumn(), 5));
+        for (var i = 0; i < row.length; i++) row[i] = '';
+        row[0] = name; row[c.email] = email;
+        if (c.status >= 0) row[c.status] = active ? 'Active' : 'Inactive';
+        if (c.hs >= 0) row[c.hs] = String(m.hubspotId || '');
+        row[c.team] = 'TP';
+        info.sheet.appendRow(row);
       }
       _tpwEnsureProfile(email, name, active);
-      return { success: true, message: name + (active ? ' can now sign in to the TP Workspace.' : ' is switched off.') };
+      return { success: true, message: name + (active ? ' can sign in to the TP Workspace.' : ' is switched off.') };
     });
   } catch (e) { return { success: false, message: e.message }; }
 }
@@ -726,8 +813,8 @@ function tpwInviteManager(token, email) {
     if (!ctx.ok || !ctx.isAdmin) return { success: false, message: 'Admin only.' };
     email = String(email || '').trim().toLowerCase();
     var mgr = _tpwReadManagers().filter(function(x) { return x.email === email; })[0];
-    if (!mgr) return { success: false, message: 'Add the manager first.' };
-    if (!mgr.active) return { success: false, message: 'Switch the manager on before sending the invite.' };
+    if (!mgr) return { success: false, message: 'That email is not a TP manager in the team sheet.' };
+    if (!mgr.active) return { success: false, message: 'Their Status in the team sheet is not Active.' };
     var dir = _tpwTeacherDirectory();
     var count = Object.keys(_tpwScopeFor(mgr, dir)).length;
     var html = _tpwWrapEmail('Your TP Workspace is ready',
@@ -737,7 +824,7 @@ function tpwInviteManager(token, email) {
       + '<p style="margin:0 0 12px;">Sign in with <b>' + _tpwEsc(mgr.email) + '</b> using “Sign in with Google”.</p>',
       'Open TP Workspace', _tpwAppUrl());
     sendTrackedEmail({ to: mgr.email, subject: 'Your JetLearn TP Workspace is ready', htmlBody: html, jlid: 'TP-INVITE' });
-    _tpwManagersSheet().getRange(mgr.row, 4).setValue(new Date());
+    _tpwDirSet(mgr.row, 'invited', new Date());
     return { success: true, message: 'Invite sent to ' + mgr.email + '.' };
   } catch (e) { return { success: false, message: e.message }; }
 }
@@ -1080,4 +1167,62 @@ function tpwTeacherNames(token, viewAs) {
   var seen = {};
   return names.filter(function(n) { var k = _tpwNorm(n); if (!k || seen[k]) return false; seen[k] = true; return true; })
     .sort(function(a, b) { return a.localeCompare(b); });
+}
+
+// TP Dashboard tab: a TP manager (or an admin viewing as one) always gets their OWN dashboard whatever name is sent; admins can pick any manager.
+function tpwTPManagerDashboard(token, tpName, dateFrom, dateTo, viewAs) {
+  var ctx = _tpwCtx(token, viewAs);
+  if (!ctx.ok) return { success: false, message: ctx.message };
+  return getTPManagerDashboard(ctx.isAdmin ? tpName : ctx.name, dateFrom, dateTo);
+}
+
+// Is this teacher (whatever spelling the Audit Log / matching engine used) one of the manager's own?
+function _tpwScopeHas(ctx, name) {
+  if (ctx.isAdmin) return true;
+  var scope = ctx.scope || {};
+  var k = _tpwNorm(name);
+  if (!k) return false;
+  if (scope[k]) return true;
+  try { if (scope[_tpwNorm(resolveTeacherName(name))]) return true; } catch (e) {}
+  try {
+    var al = getTeacherNameAliases();
+    if (al[k] && scope[_tpwNorm(al[k])]) return true;
+    var hit = Object.keys(al).filter(function(a) { return _tpwNorm(al[a]) === k; })[0];
+    if (hit && scope[_tpwNorm(hit)]) return true;
+  } catch (e2) {}
+  return false;
+}
+
+// Dashboard "learner moves": migrations in the last N days where the learner left or joined one of the manager's teachers.
+// Source: the Audit Log (Migration Process rows). Columns: A time, B action, C JLID, D learner, E old teacher, F new teacher, G course, H status, K reason.
+function tpwRecentMoves(token, days, viewAs) {
+  try {
+    var ctx = _tpwCtx(token, viewAs);
+    if (!ctx.ok) return { success: false, message: ctx.message };
+    days = Number(days) > 0 ? Number(days) : 30;
+    var cutoff = Date.now() - days * 86400000;
+    var data = _getAppDataCachedSheetData(CONFIG.APP_DATA_SHEETS.AUDIT_LOG) || [];
+    var tz = _tpwTz();
+    var items = [], left = 0, joined = 0;
+    for (var i = data.length - 1; i >= 0; i--) {
+      var r = data[i];
+      if (!r || r.length < 6) continue;
+      if (String(r[1] || '').indexOf('Migration') === -1) continue;
+      if (String(r[7] || '').toLowerCase().indexOf('fail') > -1) continue;
+      var d = parseSheetDate(r[0]);
+      if (!d || isNaN(d.getTime())) continue;
+      if (d.getTime() < cutoff) continue;
+      var from = String(r[4] || '').trim(), to = String(r[5] || '').trim();
+      var fromMine = from && _tpwScopeHas(ctx, from), toMine = to && _tpwScopeHas(ctx, to);
+      if (!fromMine && !toMine) continue;
+      if (fromMine) left++;
+      if (toMine) joined++;
+      items.push({ ts: d.getTime(), date: Utilities.formatDate(d, tz, 'd MMM yyyy'), learner: String(r[3] || '').trim(), jlid: String(r[2] || '').trim(), from: from || '\u2014', to: to || '\u2014', reason: String(r[10] || '').trim() });
+    }
+    items.sort(function(a, b) { return b.ts - a.ts; });
+    return { success: true, days: days, left: left, joined: joined, items: items.slice(0, 10) };
+  } catch (e) {
+    Logger.log('[tpwRecentMoves] ' + e.message);
+    return { success: false, message: e.message };
+  }
 }

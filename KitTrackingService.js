@@ -1484,11 +1484,34 @@ function handleKitAddressReply(phone, addressText) {
     if (!addrCheck.ok) {
       Logger.log('[KitTracking] handleKitAddressReply: NOT an address for ' + meta.jlid + ' (' + addrCheck.reason + '): "' + addrText.substring(0, 120) + '"');
       try {
+        // The same reply must leave ONE note on the deal, however many times it reaches us (webhook retries, re-processing).
+        var _naKey = 'KIT_NOTADDR_' + _ktHash(String(meta.jlid || '') + '|' + addrText.toLowerCase().replace(/\s+/g, ' '));
+        var _props = PropertiesService.getScriptProperties();
+        var _naSeen = _props.getProperty(_naKey);
+        if (_naSeen && (Date.now() - Number(_naSeen)) < 3 * 86400000) {
+          Logger.log('[KitTracking] not-an-address note already written for ' + meta.jlid + ' — skipped');
+          return true;
+        }
+        _props.setProperty(_naKey, String(Date.now()));
+
+        // Reject it properly: tell the parent we need a full address and send the address link again (at most once every 12 hours per
+        // learner, so a parent who keeps writing something else does not get a stream of messages).
+        var reAsked = false;
+        var _raKey = 'KIT_NOTADDR_REASK_' + String(meta.jlid || '');
+        var _raLast = _props.getProperty(_raKey);
+        if (!_raLast || (Date.now() - Number(_raLast)) > 12 * 3600000) {
+          try {
+            var reRes = sendKitAddressLinkWhatsApp(phone, meta.parentName || '', meta.kitName || '', meta.jlid, meta.learnerName || '');
+            reAsked = !!(reRes && reRes.success);
+            if (reAsked) _props.setProperty(_raKey, String(Date.now()));
+          } catch (rae) { Logger.log('[KitTracking] re-ask failed: ' + rae.message); }
+        }
+
         var hsBad = meta.jlid ? fetchHubspotByJlid(meta.jlid, true) : null;
         if (hsBad && hsBad.success && hsBad.data && hsBad.data.dealId) {
           _addNoteToDeal(hsBad.data.dealId,
             '[Kit Address] Parent replied on WhatsApp but it was not saved as an address (' + addrCheck.reason + '):\n"' +
-            addrText.substring(0, 400) + '"\nThe address request is still open.');
+            addrText.substring(0, 400) + '"\n' + (reAsked ? 'We asked them to fill in the full address using the address link.' : 'The address request is still open (they already have the address link).'));
         }
       } catch(nbe) { Logger.log('[KitTracking] not-an-address note failed (non-fatal): ' + nbe.message); }
       return true; // handled — don't let other handlers treat it as an address

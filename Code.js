@@ -911,7 +911,7 @@ function updateJetGuideByIndex(rowIndex, updates) {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-const APP_VERSION = "10.59";
+const APP_VERSION = "10.65";
 
 function getAppVersion() {
   return APP_VERSION;
@@ -1367,6 +1367,16 @@ function doPost(e) {
         // conversation_started fires when parent taps a template quick-reply button
         if ((watiPayload.eventType === 'message' || watiPayload.eventType === 'conversation_started') && watiPayload.waId) {
           var rawText = (watiPayload.text || '').trim();
+          // WATI can deliver the same webhook more than once (retries when we answer slowly). Handle each WhatsApp message once.
+          var _wMsgId = String(watiPayload.whatsappMessageId || watiPayload.id || '').trim();
+          if (_wMsgId) {
+            var _wSeenKey = 'WATI_MSG_' + _wMsgId;
+            try {
+              var _wCache = CacheService.getScriptCache();
+              if (_wCache.get(_wSeenKey)) { Logger.log('[doPost] WATI duplicate delivery ignored: ' + _wMsgId); return ContentService.createTextOutput('ok'); }
+              _wCache.put(_wSeenKey, '1', 21600);
+            } catch (_wde) {}
+          }
           var KIT_BTNS = ['Kit Received', 'Not Received yet', 'Need To check'];
           var KIT_ADDR_RECONFIRM_BTNS = ['Yes, Same Address', 'No, Need To Update'];
           var btnText  = rawText;

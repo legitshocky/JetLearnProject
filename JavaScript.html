@@ -1767,6 +1767,9 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
     }
 
     function showLoading(message = 'Processing...', steps) {
+        // The task dock is hidden on the sign-in screen (it belongs to the app), which made "Signing in…" invisible. Show it while something is loading.
+        var _dk = document.getElementById('bgDock');
+        if (_dk && _dk.style.display === 'none') { _dk.style.display = ''; _dk.setAttribute('data-auto', '1'); _dk.classList.add('bg-center'); }
         var id = ++_bgSeq;
         var t = { id: id, message: message, steps: steps || [], status: 'running', startedAt: Date.now(), doneAt: null, timer: null, dismissed: false };
         _bgTasks.unshift(t);
@@ -1811,6 +1814,11 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
         _bgRenderBell();
         // Auto-fade the dock card shortly after completion — history stays in the bell panel regardless.
         setTimeout(function() { bgDismissCard(id); }, 3200);
+        // Not signed in (a failed / denied sign-in): put the dock away again once the card has faded
+        setTimeout(function() {
+            var dk = document.getElementById('bgDock');
+            if (dk && dk.getAttribute('data-auto') && typeof currentUser !== 'undefined' && !currentUser) { dk.style.display = 'none'; dk.removeAttribute('data-auto'); dk.classList.remove('bg-center'); }
+        }, 3800);
     }
 
     function finalizeLoadingTimeline(result, fallbackSteps) {
@@ -1936,7 +1944,7 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
 
 function switchPage(pageId, context = null) {
     // TP managers only get the TP Workspace and Teacher Intelligence
-    if (window._isTPManager && ['tpWorkspacePage', 'loadPage', 'personaPage'].indexOf(pageId) === -1) pageId = 'tpWorkspacePage';
+    if (window._isTPManager && ['tpHomePage', 'tpWorkspacePage', 'loadPage', 'personaPage', 'historyPage', 'teachersPage', 'coursesPage', 'teacherProfilePage'].indexOf(pageId) === -1) pageId = 'tpHomePage';
     if (window._isTPManager && pageId === 'personaPage') tpwPrimePersonaData();
     // Re-query live DOM to get all elements with the .page-content class, wherever they are.
     const livePageContents = document.querySelectorAll('.page-content');
@@ -1997,7 +2005,8 @@ function switchPage(pageId, context = null) {
         operations:            loadOperationsPage,
         operationsPage:        loadOperationsPage,
         bookClassesPage:       bkcInitPage,
-        tpWorkspacePage:       loadTPWorkspacePage
+        tpWorkspacePage:       loadTPWorkspacePage,
+        tpHomePage:            loadTPHomePage
     };
 
     if (pageLoaders[pageId]) {
@@ -3920,7 +3929,8 @@ tr.innerHTML = '<td>' + (row[0] ? new Date(row[0]).toLocaleString() : 'N/A') + '
 
     function loadTeachersPage() {
         showLoading('Loading teachers...');
-        google.script.run.withSuccessHandler(updateTeachersTable).withFailureHandler(showError).getTeacherDetailsForTable();
+        // a TP manager (or admin viewing as one) gets only their own teachers; admins get everyone
+        google.script.run.withSuccessHandler(updateTeachersTable).withFailureHandler(showError).tpwTeacherDetailsScoped(tpwTok(), tpwVA());
     }
 
     function updateTeachersTable(teachers) {
@@ -3935,7 +3945,7 @@ tr.innerHTML = '<td>' + (row[0] ? new Date(row[0]).toLocaleString() : 'N/A') + '
               + '<td>' + escapeHtml(teacher.joinDate) + '<\/td>'
               + '<td>' + escapeHtml(String(teacher.activeCourses)) + '<\/td>'
               + '<td>' + escapeHtml(teacher.lastActivity) + '<\/td>'
-              + '<td><button class="btn btn-outline btn-sm edit-teacher-btn" data-name="' + escapeHtml(teacher.name) + '" data-email="' + escapeHtml(teacher.email) + '" data-clsemail="' + escapeHtml(teacher.clsEmail || '') + '" data-status="' + escapeHtml(teacher.status) + '">Edit<\/button><\/td>';
+              + '<td>' + (window._isTPManager ? '' : '<button class="btn btn-outline btn-sm edit-teacher-btn" data-name="' + escapeHtml(teacher.name) + '" data-email="' + escapeHtml(teacher.email) + '" data-clsemail="' + escapeHtml(teacher.clsEmail || '') + '" data-status="' + escapeHtml(teacher.status) + '">Edit<\/button>') + '<\/td>';
             teachersTableBody.appendChild(tr);
         });
         document.querySelectorAll('.edit-teacher-btn').forEach(button => button.addEventListener('click', e => {
@@ -7632,7 +7642,7 @@ google.script.run
     var bgBell = document.getElementById('bgBellWrap');
     if (bgBell) bgBell.style.display = '';
     var bgDock = document.getElementById('bgDock');
-    if (bgDock) bgDock.style.display = '';
+    if (bgDock) { bgDock.style.display = ''; bgDock.classList.remove('bg-center'); bgDock.removeAttribute('data-auto'); }   // in the app the card goes back to the corner
 
     startPolling();
     startSessionTimer();
@@ -7644,7 +7654,7 @@ google.script.run
     }
 
     showToast('success', 'Login Successful', 'Welcome, ' + user.username + '!');
-    if (tpwIsTP()) { switchPage('tpWorkspacePage'); return; }
+    if (tpwIsTP()) { switchPage('tpHomePage'); return; }
     switchPage('dashboardPage');
     setTimeout(tpwLoginChooser, 400);
 
@@ -10921,6 +10931,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.65': [
+      "**Only active TP managers in the picker**: the sign-in 'View as a TP manager' list and the View as drop-down now show just the people marked Team = TP and Status = Active in the team sheet. Inactive managers and manager names that only appear on old teachers are no longer listed.",
+    ],
+    'V10.64': [
+      "**Sign-in shows progress again**: the loading card ('Signing in with Google…') was hidden on the sign-in screen because the task dock only appeared after login. It now shows in the middle of the screen while signing in, and goes away again if the sign-in fails; inside the app it stays in the bottom-right corner. TP managers keep the loading card on every page (only the background-tasks bell is hidden for them).",
+    ],
+    'V10.63': [
+      "**Team (TP & CLS) now runs from your sheet**: Settings → Team lists everyone from the 'TP/CLS Data' tab (name, Email, Status, HS ID, Team). Only people with Team = TP and Status = Active can sign in to the TP Workspace; their HubSpot ID is used for the 14-day tasks. Add, remove or switch people off in the sheet and Refresh. The app keeps its own Slack ID (blank, for later), Invited At, First Login and Last Login columns at the right of the sheet. CLS managers are listed too.",
+    ],
+    'V10.62': [
+      "**Dashboard for TP managers (their home page)**: they land on a Dashboard of their own: active teachers and learners, upskilling needs action / overdue / waiting for data, average audit score, red flags and EWS teachers, a 'needs your attention' list, audit grade spread, and the learner moves involving their teachers in the last 30 days.",
+      "**Teacher Intelligence is complete for TP managers**: all four tabs are back. Load Dashboard, AI Dashboard and TP Dashboard show their own teachers (the TP Dashboard is locked to their own name); Persona & Replacement Engine works across every teacher, with Find Replacement.",
+      "**TP managers get Learner History, Teachers and Courses**: the Data tabs are now in their menu next to TP Workspace, Teacher Intelligence and Teacher Persona. Learner History and Courses work as normal; Teachers lists only their own teachers. Adding or editing teachers and courses stays hidden because that data is imported.",
+    ],
+    'V10.61': [
+      "**Parents who reply without an address are asked again**: if a parent answers an address request with something that is not an address, we now reply with the address link again (at most once every 12 hours per learner) and leave one note on the deal saying so, instead of only logging it.",
+    ],
+    'V10.60': [
+      "**No more repeated HubSpot notes for the same WhatsApp reply**: when a parent replies to an address request with something that is not an address (for example 'what is Microbit kit?'), the deal gets one note, not a new one every few minutes. Webhook messages that WATI delivers twice are also handled only once.",
+    ],
     'V10.59': [
       "**No teacher emails for sales-pitch kits**: when a kit's reason is 'Sales Pitch' (for example 'New Learner - Sales Pitched'), the teacher is not told about it at all - not when it is ordered, delayed, late, delivered, cancelled or reordered, and not in the daily nudges. The reason you pick in Mark Order Placed decides it.",
     ],
@@ -11387,7 +11417,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         hideLoading();
                         renderPersonaTable(); // render with whatever cache we have
                     })
-                    .tpwTeacherDetailsScoped(tpwTok(), tpwVA());
+                    .getTeacherDetailsForTable();
             }
         });
     });
@@ -11416,7 +11446,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     hideLoading();
                     grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted);">No teachers found.<\/div>';
                 })
-                .tpwTeacherDetailsScoped(tpwTok(), tpwVA());
+                .getTeacherDetailsForTable();
             return;
         }
 
@@ -11576,7 +11606,6 @@ document.addEventListener('DOMContentLoaded', () => {
         openTeacherProfileModal(this.dataset.teacherName);
     });
     card.querySelector('.find-replacement-btn').dataset.teacherName = teacher.name;
-    if (window._isTPManager || window._tpwViewAsOn) card.querySelector('.find-replacement-btn').style.display = 'none'; // replacement search spans every teacher
     card.querySelector('.find-replacement-btn').addEventListener('click', function() {
         openCloneModal(this.dataset.teacherName);
     });
@@ -12406,12 +12435,14 @@ function initTPDashboard() {
   document.getElementById('tpLoadBtn').addEventListener('click', loadTPDashboard);
 
   function fillTPSelect(managers) {
+    if (window._isTPManager && tpwMyManagerName()) managers = [tpwMyManagerName()];   // a TP manager only ever sees their own dashboard
     sel.innerHTML = '<option value="" disabled selected>\u2014 Select TP Manager \u2014<\/option>';
     managers.slice().sort().forEach(function(name) {
       var opt = document.createElement('option');
       opt.value = name; opt.textContent = name;
       sel.appendChild(opt);
     });
+    if (window._isTPManager && managers.length === 1) { sel.value = managers[0]; sel.disabled = true; } else sel.disabled = false;
   }
 
   // Use cached global if available, otherwise fetch from server
@@ -12432,7 +12463,7 @@ function initTPDashboard() {
 }
 
 function loadTPDashboard() {
-  var name      = document.getElementById('tpManagerSelect').value;
+  var name      = (window._isTPManager && tpwMyManagerName()) ? tpwMyManagerName() : document.getElementById('tpManagerSelect').value;
   var dateFrom  = document.getElementById('tpDateFrom').value;
   var dateTo    = document.getElementById('tpDateTo').value;
   if (!name) { showToast('error', 'Select a TP Manager first', ''); return; }
@@ -12441,7 +12472,7 @@ function loadTPDashboard() {
   google.script.run
     .withSuccessHandler(renderTPDashboard)
     .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Error', e.message); })
-    .getTPManagerDashboard(name, dateFrom, dateTo);
+    .tpwTPManagerDashboard(tpwTok(), name, dateFrom, dateTo, tpwVA());
 }
 
 function renderTPDashboard(result) {
@@ -23082,6 +23113,7 @@ var tpw = { boot: null, reqs: [], view: 'open', filter: 'needs', mgr: '', open: 
 
 function tpwTok() { return sessionStorage.getItem('sessionToken') || ''; }
 function tpwVA() { return tpw.viewAs || ''; }
+function tpwMyManagerName() { return (tpw.boot && !tpw.boot.isAdmin && tpw.boot.name) || window._tpwMgrName || ''; }
 function tpwIsTP() { return !!(typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'TP Manager'); }
 function tpwE(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function tpwQ(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
@@ -23109,6 +23141,7 @@ function loadTPWorkspacePage() {
 
 function tpwInitChrome() {
   var b = tpw.boot;
+  if (!b.isAdmin) window._tpwMgrName = b.name; else window._tpwMgrName = '';
   var sub = tpwEl('tpwSubtitle');
   if (sub) sub.textContent = (b.isAdmin && !b.viewingAs) ? 'Admin view — every TP manager’s upskilling requirements, in one place.'
     : 'Hi ' + (b.name || '').split(' ')[0] + ' — ' + (b.teacherCount || 0) + ' teachers are on your list. Every requirement below needs a status from you.';
@@ -23126,7 +23159,7 @@ function tpwInitChrome() {
   var sel = tpwEl('tpwManagerFilter');
   if (b.isAdmin && !b.viewingAs) {
     sel.style.display = '';
-    sel.innerHTML = '<option value="">All TP managers</option>' + (b.managers || []).map(function(m) { return '<option>' + tpwE(m) + '</option>'; }).join('');
+    sel.innerHTML = '<option value="">All TP managers</option>' + (b.managersAll || b.managers || []).map(function(m) { return '<option>' + tpwE(m) + '</option>'; }).join('');
   } else { sel.style.display = 'none'; }
 }
 
@@ -23153,9 +23186,10 @@ function tpwSetViewAs(v) {
   tpw.filter = 'needs'; tpw.view = 'open';
   document.querySelectorAll('.tpw-tab').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === 'open'); });
   tpwEl('tpwListView').style.display = ''; tpwEl('tpwManagersView').style.display = 'none'; tpwEl('tpwTeachersView').style.display = 'none'; tpwEl('tpwCards').style.display = '';
+  tph.loaded = false;
   tpwApplyRoleUI();
-  switchPage('tpWorkspacePage');
-  loadTPWorkspacePage();
+  switchPage(tpw.viewAs ? 'tpHomePage' : 'tpWorkspacePage');
+  if (!tpw.viewAs) loadTPWorkspacePage();
 }
 function tpwOpenTIC() { var m = document.querySelector('.menu-item[data-page="load"]'); if (m) m.click(); else switchPage('loadPage'); }
 function tpwSetManager(v) { tpw.mgr = v || ''; tpwRender(); if (tpw.view === 'teachers') tpwRenderTeachers(); }
@@ -23409,45 +23443,44 @@ function tpwLoadManagers(boxId) {
     .withSuccessHandler(function(r) {
       if (!r || !r.success) { box.innerHTML = '<div class="tpw-empty">' + tpwE((r && r.message) || 'Could not load.') + '</div>'; return; }
       var a = r.automation || {};
-      var mgrs = r.managers || [];
+      var mgrs = r.managers || [], cls = r.cls || [];
       var live = mgrs.filter(function(m) { return m.active; }).length;
       var signed = mgrs.filter(function(m) { return m.lastLogin; }).length;
       var h = '<div class="tpw-cards" style="margin-bottom:14px;">'
-        + '<div class="tpw-stat"><b>' + mgrs.length + '</b><span>TP managers in the system</span></div>'
-        + '<div class="tpw-stat"><b>' + live + '</b><span>Allowed to sign in</span></div>'
-        + '<div class="tpw-stat ' + (mgrs.length - signed ? 'urgent' : '') + '"><b>' + signed + '</b><span>Have signed in</span></div>'
-        + '<div class="tpw-stat ' + ((r.unlisted || []).length ? 'urgent' : '') + '"><b>' + (r.unlisted || []).length + '</b><span>Names not in the system</span></div></div>';
+        + '<div class="tpw-stat"><b>' + mgrs.length + '</b><span>TP managers</span></div>'
+        + '<div class="tpw-stat"><b>' + live + '</b><span>Active (can sign in)</span></div>'
+        + '<div class="tpw-stat ' + (live - signed > 0 ? 'urgent' : '') + '"><b>' + signed + '</b><span>Have signed in</span></div>'
+        + '<div class="tpw-stat"><b>' + cls.length + '</b><span>CLS managers</span></div>'
+        + '<div class="tpw-stat ' + ((r.unlisted || []).length ? 'urgent' : '') + '"><b>' + (r.unlisted || []).length + '</b><span>Names not in the sheet</span></div></div>';
+      h += '<div class="tpw-note" style="margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span><b>This list comes from the team sheet</b> (\u201c' + tpwE(r.sheetName || '') + '\u201d tab: name, Email, Status, HS ID, Team). Add, remove or switch people off there \u2014 it shows here after Refresh. Only people with <b>Team = TP</b> and <b>Status = Active</b> can sign in to the TP Workspace.</span>'
+        + (r.sheetUrl ? '<a class="tpw-btn go" style="text-decoration:none;" href="' + tpwE(r.sheetUrl) + '" target="_blank" rel="noopener">Open the sheet \u2197</a>' : '') + '</div>';
       h += '<div class="tpw-card" style="border-left-color:' + (a.on ? '#10b981' : '#ef4444') + ';margin-bottom:14px;">'
         + '<div class="tpw-top"><span class="tpw-teacher">Automation</span><span class="tpw-chip ' + (a.on ? 'ok' : 'up') + '">' + (a.on ? 'Running' : 'Not running') + '</span></div>'
         + '<div class="tpw-meta"><span>Verification of \u201cdone\u201d every 4 hours</span><span>Reminder emails + 14-day HubSpot task daily at 9 am (not Sundays)</span></div>'
         + '<div class="tpw-actions">' + (a.on ? '' : '<button class="tpw-btn go" onclick="tpwEnableAuto()">Turn automation on</button>')
         + '<button class="tpw-btn" onclick="tpwRunNow(\'verify\')">Run verification now</button><button class="tpw-btn" onclick="tpwRunNow(\'daily\')">Send reminders now</button>'
         + '<button class="tpw-btn" onclick="tpwSendSamples()">Email me sample reminders</button><button class="tpw-btn warn" onclick="tpwDeleteTests()">Remove all test requirements</button></div></div>';
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;"><h4 style="margin:0;">TP managers in the system</h4><button class="tpw-btn go" onclick="tpwEditMgr(\'\',\'\',true,\'\')">+ Add TP manager</button></div>';
-      h += '<div style="overflow-x:auto;"><table class="tpw-table"><tr><th>TP manager</th><th>Sign-in email</th><th>HubSpot ID</th><th>Teachers</th><th>Needs action</th><th>Access</th><th>First login</th><th>Last login</th><th>Logins</th><th></th></tr>';
+      h += '<h4 style="margin:6px 0 8px;">TP team</h4><div style="overflow-x:auto;"><table class="tpw-table"><tr><th>Name</th><th>Email</th><th>HubSpot ID</th><th>Teachers</th><th>Needs action</th><th>Status</th><th>First login</th><th>Last login</th><th>Logins</th><th></th></tr>';
       mgrs.forEach(function(m) {
-        var hs = m.hubspotId || m.hubspotDetected;
         h += '<tr><td><b>' + tpwE(m.name) + '</b></td><td>' + tpwE(m.email) + '</td>'
-          + '<td>' + (hs ? '<code>' + tpwE(hs) + '</code>' + (m.hubspotId ? '' : ' <span class="tpw-sub">auto</span>') : '<span class="tpw-chip up">missing</span>') + '</td>'
+          + '<td>' + (m.hubspotId ? '<code>' + tpwE(m.hubspotId) + '</code>' : '<span class="tpw-chip up">missing</span>') + '</td>'
           + '<td>' + (m.teacherCount ? m.teacherCount : '<span class="tpw-chip up">0</span>') + '</td><td>' + (m.needsAction ? '<b style="color:#b91c1c;">' + m.needsAction + '</b>' : '0') + '</td>'
-          + '<td><span class="tpw-chip ' + (m.active ? 'ok' : '') + '">' + (m.active ? 'Active' : 'Off') + '</span>' + (m.invitedAt ? '<div class="tpw-sub">invited ' + tpwFmtDate(m.invitedAt) + '</div>' : '') + '</td>'
+          + '<td><span class="tpw-chip ' + (m.active ? 'ok' : '') + '">' + tpwE(m.status || (m.active ? 'Active' : 'Off')) + '</span>' + (m.invitedAt ? '<div class="tpw-sub">invited ' + tpwFmtDate(m.invitedAt) + '</div>' : '') + '</td>'
           + '<td>' + (m.firstLogin ? tpwFmtDate(m.firstLogin) : '<span class="tpw-sub">\u2014</span>') + '</td>'
           + '<td>' + (m.lastLogin ? tpwFmtDate(m.lastLogin) : '<span class="tpw-sub">never</span>') + '</td><td>' + (m.logins || 0) + '</td>'
-          + '<td style="white-space:nowrap;"><button class="tpw-btn" onclick="tpwViewTeachers(\'' + tpwQ(m.name) + '\')">View teachers</button> <button class="tpw-btn" onclick="tpwEditMgr(\'' + tpwQ(m.name) + '\',\'' + tpwQ(m.email) + '\',' + (m.active ? 'true' : 'false') + ',\'' + tpwQ(m.hubspotId) + '\')">Edit</button> '
-          + '<button class="tpw-btn" onclick="tpwToggleMgr(\'' + tpwQ(m.name) + '\',\'' + tpwQ(m.email) + '\',' + (m.active ? 'false' : 'true') + ',\'' + tpwQ(m.hubspotId) + '\')">' + (m.active ? 'Deactivate' : 'Activate') + '</button> '
-          + '<button class="tpw-btn go" onclick="tpwInvite(\'' + tpwQ(m.email) + '\')">' + (m.invitedAt ? 'Resend invite' : 'Send invite') + '</button></td></tr>';
+          + '<td style="white-space:nowrap;"><button class="tpw-btn" onclick="tpwViewTeachers(\'' + tpwQ(m.name) + '\')">View teachers</button> '
+          + (m.active ? '<button class="tpw-btn go" onclick="tpwInvite(\'' + tpwQ(m.email) + '\')">' + (m.invitedAt ? 'Resend invite' : 'Send invite') + '</button>' : '') + '</td></tr>';
       });
-      if (!mgrs.length) h += '<tr><td colspan="10" class="tpw-sub" style="padding:18px;">No TP managers in the system yet \u2014 add them from the list below.</td></tr>';
+      if (!mgrs.length) h += '<tr><td colspan="10" class="tpw-sub" style="padding:18px;">No rows with Team = TP in the sheet.</td></tr>';
       h += '</table></div>';
+      h += '<h4 style="margin:20px 0 8px;">CLS team</h4><div style="overflow-x:auto;"><table class="tpw-table"><tr><th>Name</th><th>Email</th><th>HubSpot ID</th><th>Status</th></tr>'
+        + cls.map(function(m) { return '<tr><td><b>' + tpwE(m.name) + '</b></td><td>' + tpwE(m.email) + '</td><td>' + (m.hubspotId ? '<code>' + tpwE(m.hubspotId) + '</code>' : '<span class="tpw-sub">\u2014</span>') + '</td><td><span class="tpw-chip ' + (m.active ? 'ok' : '') + '">' + tpwE(m.status || '') + '</span></td></tr>'; }).join('')
+        + (cls.length ? '' : '<tr><td colspan="4" class="tpw-sub" style="padding:14px;">No rows with Team = CLS.</td></tr>') + '</table></div>';
       if ((r.unlisted || []).length) {
-        h += '<h4 style="margin:20px 0 4px;">Names the app knows, but who are not in the system</h4><div class="tpw-sub" style="margin-bottom:8px;">These come from Teacher Data, the Persona sheet and the old built-in list. Add the ones who are real TP managers; a name with 0 teachers is probably out of date.</div>'
-          + '<div style="overflow-x:auto;"><table class="tpw-table"><tr><th>Name</th><th>Email on file</th><th>HubSpot ID</th><th>Teachers</th><th></th></tr>';
-        r.unlisted.forEach(function(m) {
-          h += '<tr><td><b>' + tpwE(m.name) + '</b></td><td>' + tpwE(m.email || '\u2014') + '</td><td>' + (m.hubspotDetected ? '<code>' + tpwE(m.hubspotDetected) + '</code>' : '<span class="tpw-sub">\u2014</span>') + '</td>'
-            + '<td>' + (m.teacherCount ? m.teacherCount : '<span class="tpw-chip up">0 \u2014 no teachers</span>') + '</td>'
-            + '<td style="white-space:nowrap;"><button class="tpw-btn" onclick="tpwViewTeachers(\'' + tpwQ(m.name) + '\')">View teachers</button> <button class="tpw-btn go" onclick="tpwEditMgr(\'' + tpwQ(m.name) + '\',\'' + tpwQ(m.email) + '\',true,\'\')">Add to system</button></td></tr>';
-        });
-        h += '</table></div>';
+        h += '<h4 style="margin:20px 0 4px;">Manager names on teachers that are not in the sheet</h4><div class="tpw-sub" style="margin-bottom:8px;">These come from Teacher Data / the Persona sheet. Add a row for them in the team sheet (or correct the spelling on the teachers).</div>'
+          + '<div style="overflow-x:auto;"><table class="tpw-table"><tr><th>Name</th><th>Email on file</th><th>Teachers</th><th></th></tr>'
+          + r.unlisted.map(function(m) { return '<tr><td><b>' + tpwE(m.name) + '</b></td><td>' + tpwE(m.email || '\u2014') + '</td><td>' + m.teacherCount + '</td><td><button class="tpw-btn" onclick="tpwViewTeachers(\'' + tpwQ(m.name) + '\')">View teachers</button></td></tr>'; }).join('')
+          + '</table></div>';
       }
       h += '<div id="' + tpw.mgrBox + '_cov"></div>';
       box.innerHTML = h;
@@ -23511,32 +23544,39 @@ function tpwRunNow(which) {
     .tpwRunNow(tpwTok(), which);
 }
 
-// TP managers see only: TP Workspace + Teacher Intelligence (their teachers) + Teacher Persona (the full tool). Everything else is hidden.
+// TP managers see only: TP Workspace, Teacher Intelligence (all tabs; Load / AI / TP dashboards for their own teachers, Persona & Replacement Engine across all teachers), Teacher Persona (the full tool), Learner History, Teachers (their own, read-only) and Courses. Everything else is hidden.
 function tpwApplyRoleUI() {
   var isTP = tpwIsTP() || !!tpw.viewAs;   // a real TP manager, or an admin looking at the app as one
   window._isTPManager = isTP;
-  var allowed = { tpWorkspace: 1, load: 1, persona: 1 };
+  var allowed = { tpHome: 1, tpWorkspace: 1, load: 1, persona: 1, history: 1, teachers: 1, courses: 1 };
   document.querySelectorAll('.sidebar-menu .menu-item').forEach(function(m) {
     if (isTP) { if (!allowed[m.dataset.page]) { m.style.display = 'none'; m.setAttribute('data-tpw-hidden', '1'); } else m.style.display = 'flex'; }
     else if (m.getAttribute('data-tpw-hidden')) { m.style.display = ''; m.removeAttribute('data-tpw-hidden'); }
   });
   document.querySelectorAll('.sidebar-menu .sidebar-section-label').forEach(function(l) {
-    if (isTP) { if (l.textContent.trim() !== 'Tools') { l.style.display = 'none'; l.setAttribute('data-tpw-hidden', '1'); } }
+    if (isTP) { var _lt = l.textContent.trim(); if (_lt !== 'Tools' && _lt !== 'Data' && _lt !== 'Overview') { l.style.display = 'none'; l.setAttribute('data-tpw-hidden', '1'); } }
     else if (l.getAttribute('data-tpw-hidden')) { l.style.display = ''; l.removeAttribute('data-tpw-hidden'); }
   });
-  ['aiDashboardTabBtn', 'tpDashboardTabBtn'].forEach(function(id) {
+  // The AI Dashboard and TP Dashboard tabs stay for TP managers; both show only their own teachers (see tpwTPManagerDashboard / loadTabData)
+  ['aiDashboardTabBtn', 'tpDashboardTabBtn'].forEach(function(id) { var el = tpwEl(id); if (el && el.getAttribute('data-tpw-hidden')) { el.style.display = ''; el.removeAttribute('data-tpw-hidden'); } });
+  if (window._aiTabReset) window._aiTabReset();
+  // The teacher and course lists are imported data: TP managers can read them but not add or edit entries
+  ['addNewTeacherBtn', 'addNewCourseBtn'].forEach(function(id) {
     var el = tpwEl(id); if (!el) return;
     if (isTP) { el.style.display = 'none'; el.setAttribute('data-tpw-hidden', '1'); } else if (el.getAttribute('data-tpw-hidden')) { el.style.display = ''; el.removeAttribute('data-tpw-hidden'); }
   });
+  var homeItem = tpwEl('tpHomeMenuItem'); if (homeItem) homeItem.style.display = isTP ? 'flex' : 'none';
   var perms = (currentUser && currentUser.permissions) || [];
   var wsItem = tpwEl('tpWorkspaceMenuItem');
   if (wsItem) wsItem.style.display = (perms.indexOf('tp_workspace') > -1 || perms.indexOf('tp_workspace_admin') > -1) ? 'flex' : 'none';
   tpw.boot = null; tpw.reqs = [];
-  ['bgBellWrap', 'bgDock'].forEach(function(id) {
+  // the background-tasks bell is for operations; the loading dock stays so TP managers still see progress
+  ['bgBellWrap'].forEach(function(id) {
     var el = tpwEl(id); if (!el) return;
     if (isTP) { el.style.display = 'none'; el.setAttribute('data-tpw-hidden', '1'); }
     else if (el.getAttribute('data-tpw-hidden')) { el.style.display = ''; el.removeAttribute('data-tpw-hidden'); }
   });
+  var _dkTp = tpwEl('bgDock'); if (_dkTp && _dkTp.getAttribute('data-tpw-hidden')) { _dkTp.style.display = ''; _dkTp.removeAttribute('data-tpw-hidden'); }
   tpwRenderViewAsBar();
 }
 
@@ -23562,10 +23602,11 @@ function tpwChoose(v) {
   if (!v) return;
   tpw.viewAs = v; window._tpwViewAsOn = true;
   try { allTeacherDetailsCache = []; globalTeacherDataList = []; } catch (e) {}
+  tph.loaded = false;
   tpwApplyRoleUI();
   tpw.boot = null;
-  var m = document.querySelector('.menu-item[data-page="tpWorkspace"]');
-  if (m) m.click(); else switchPage('tpWorkspacePage');
+  var m = document.querySelector('.menu-item[data-page="tpHome"]');
+  if (m) m.click(); else switchPage('tpHomePage');
 }
 
 // ── Settings → Usage: who uses the tool, first / last login ──
@@ -23896,4 +23937,109 @@ function ktBackfillHsDeals() {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TP HOME — the Dashboard a TP manager lands on (their teachers, their upskilling, recent moves)
+// ═══════════════════════════════════════════════════════════════════════════
+var tph = { loaded: false, reqs: null, dash: null, moves: null, teachers: null };
+
+function tphGo(menuPage, view) {
+  var m = document.querySelector('.menu-item[data-page="' + menuPage + '"]');
+  if (m) m.click(); else switchPage(menuPage + 'Page');
+  if (view && menuPage === 'tpWorkspace') setTimeout(function() { if (typeof tpwSetView === 'function') tpwSetView(view); }, 120);
+}
+
+function loadTPHomePage() { tphLoad(false); }
+
+function tphLoad(force) {
+  if (!tpw.boot) {
+    google.script.run
+      .withSuccessHandler(function(b) { if (b && b.success) { tpw.boot = b; tpwInitChrome(); tphLoad(force); } else tphFail(b && b.message); })
+      .withFailureHandler(function(e) { tphFail(e && e.message); })
+      .tpwBootstrap(tpwTok(), tpwVA());
+    return;
+  }
+  var b = tpw.boot;
+  var sub = tpwEl('tphSub');
+  if (sub) sub.textContent = b.isAdmin ? 'Admin view.' : 'Hi ' + (b.name || '').split(' ')[0] + ' — ' + (b.teacherCount || 0) + ' teachers are on your list.';
+  if (tph.loaded && !force) { tphRender(); return; }
+  tph.reqs = tph.dash = tph.moves = tph.teachers = null;
+  tpwEl('tphKpis').innerHTML = '<div class="tpw-empty" style="grid-column:1/-1;"><i class="fas fa-spinner fa-spin"></i> Loading your dashboard…</div>';
+  var name = tpwMyManagerName();
+  google.script.run.withSuccessHandler(function(r) { tph.reqs = (r && r.success) ? r.requests : []; tphRender(); }).withFailureHandler(function() { tph.reqs = []; tphRender(); }).tpwGetRequests(tpwTok(), tpwVA());
+  google.script.run.withSuccessHandler(function(r) { tph.moves = (r && r.success) ? r : { left: 0, joined: 0, items: [] }; tphRender(); }).withFailureHandler(function() { tph.moves = { left: 0, joined: 0, items: [] }; tphRender(); }).tpwRecentMoves(tpwTok(), 30, tpwVA());
+  google.script.run.withSuccessHandler(function(r) { tph.dash = (r && r.success) ? r : { teachers: [], summary: {} }; tphRender(); }).withFailureHandler(function() { tph.dash = { teachers: [], summary: {} }; tphRender(); }).tpwTPManagerDashboard(tpwTok(), name, '', '', tpwVA());
+  google.script.run.withSuccessHandler(function(t) { tph.teachers = t || []; tphRender(); }).withFailureHandler(function() { tph.teachers = []; tphRender(); }).tpwTeacherDetailsScoped(tpwTok(), tpwVA());
+}
+
+function tphFail(msg) { var k = tpwEl('tphKpis'); if (k) k.innerHTML = '<div class="tpw-empty" style="grid-column:1/-1;">' + tpwE(msg || 'Could not load.') + '</div>'; }
+
+function tphRender() {
+  var reqs = tph.reqs, dash = tph.dash, moves = tph.moves, teachers = tph.teachers;
+  var open = (reqs || []).filter(function(r) { return tpwOpenStatuses().indexOf(r.status) > -1 && !r.isTest; });
+  var needs = open.filter(function(r) { return r.status === 'Requested' || r.status === 'Rejected'; });
+  var noStart = tpw.boot ? tpw.boot.noStartDays : 14;
+  var overdue = open.filter(function(r) { return r.status === 'Requested' && r.ageDays >= noStart; });
+  var waiting = open.filter(function(r) { return r.status === 'Verifying'; });
+  var s = (dash && dash.summary) || {};
+  var tlist = (dash && dash.teachers) || [];
+  var total = tlist.length || (tpw.boot && tpw.boot.teacherCount) || 0;
+  var live = (teachers || []).filter(function(t) { return ['Active', 'EWS', 'Friendly'].indexOf(t.status) > -1; });
+  var learners = (teachers || []).reduce(function(n, t) { return n + (t.activeCourses || 0); }, 0);
+  var dash_ = function(v) { return v === null || v === undefined ? '…' : v; };
+  var card = function(n, label, cls, go) { return '<div class="tpw-stat ' + (cls || '') + '"' + (go ? ' onclick="' + go + '"' : '') + '><b>' + n + '</b><span>' + label + '</span></div>'; };
+  tpwEl('tphKpis').innerHTML = [
+    card(teachers ? live.length : ((tpw.boot && tpw.boot.teacherCount) || '…'), 'Active teachers', '', "tphGo('tpWorkspace','teachers')"),
+    card(teachers ? learners : '…', 'Active learners', '', ''),
+    card(reqs ? needs.length : '…', 'Upskilling needs action', needs.length ? 'urgent' : '', "tphGo('tpWorkspace')"),
+    card(reqs ? overdue.length : '…', noStart + '+ days, not started', overdue.length ? 'urgent' : '', "tphGo('tpWorkspace')"),
+    card(reqs ? waiting.length : '…', 'Waiting for data', '', "tphGo('tpWorkspace')"),
+    card(dash ? (s.avgScore ? s.avgScore + '/80' : '—') : '…', 'Avg audit score', '', ''),
+    card(dash ? (s.redFlags || 0) : '…', 'Red flags (60 days)', (s.redFlags ? 'urgent' : ''), ''),
+    card(dash ? (s.ewsCount || 0) : '…', 'Teachers on EWS', (s.ewsCount ? 'urgent' : ''), '')
+  ].join('');
+
+  // attention list
+  var att = '';
+  if (reqs) {
+    needs.slice().sort(function(a, b) { return b.ageDays - a.ageDays; }).slice(0, 6).forEach(function(r) {
+      att += '<div class="tpw-mini"><span><b>' + tpwE(r.teacher) + '</b> <span class="tpw-sub">· ' + tpwE(r.course) + '</span></span><span class="tpw-chip ' + (r.status === 'Rejected' ? 'up' : (r.ageDays >= noStart ? 'up' : 'fast')) + '">' + (r.status === 'Rejected' ? 'Sent back' : r.ageDays + 'd waiting') + '</span></div>';
+    });
+    if (needs.length > 6) att += '<div class="tpw-sub" style="padding:6px 0;">+ ' + (needs.length - 6) + ' more upskilling requests</div>';
+  }
+  if (dash) {
+    var risky = tlist.filter(function(t) { return t.riskScore === 'High' || t.status === 'EWS'; }).slice(0, 5);
+    risky.forEach(function(t) { att += '<div class="tpw-mini"><span><b>' + tpwE(t.name) + '</b> <span class="tpw-sub">· ' + tpwE(t.status) + (t.lastGrade && t.lastGrade !== '—' ? ' · grade ' + tpwE(t.lastGrade) : '') + '</span></span><span class="tpw-chip up">' + (t.status === 'EWS' ? 'EWS' : 'High risk') + '</span></div>'; });
+    var due = tlist.filter(function(t) { return t.dueForAudit && t.status !== 'Attrited'; });
+    if (due.length) att += '<div class="tpw-mini"><span>Not audited in 30 days</span><span class="tpw-chip fast">' + due.length + ' teacher' + (due.length === 1 ? '' : 's') + '</span></div>';
+  }
+  if (reqs && dash && !att) att = '<div class="tpw-sub" style="padding:10px 0;">🎉 Nothing needs your attention right now.</div>';
+  tpwEl('tphAttention').innerHTML = att || '<div class="tpw-sub"><i class="fas fa-spinner fa-spin"></i> Loading…</div>';
+
+  // audit grades
+  var g = tpwEl('tphGrades');
+  if (dash) {
+    var counts = { A: 0, B: 0, C: 0, D: 0, none: 0 };
+    tlist.forEach(function(t) { if (counts[t.lastGrade] !== undefined) counts[t.lastGrade]++; else counts.none++; });
+    var max = Math.max(1, counts.A, counts.B, counts.C, counts.D, counts.none);
+    var colors = { A: '#10b981', B: '#3b82f6', C: '#f59e0b', D: '#ef4444', none: '#94a3b8' };
+    g.innerHTML = ['A', 'B', 'C', 'D', 'none'].map(function(k) {
+      return '<div style="display:flex;align-items:center;gap:10px;margin:6px 0;font-size:.82rem;"><span style="width:56px;color:#6b7280;">' + (k === 'none' ? 'No audit' : 'Grade ' + k) + '</span>'
+        + '<div style="flex:1;height:10px;background:#eef0f4;border-radius:99px;"><i style="display:block;height:10px;border-radius:99px;width:' + Math.round(counts[k] / max * 100) + '%;background:' + colors[k] + ';"></i></div><b style="width:28px;text-align:right;">' + counts[k] + '</b></div>';
+    }).join('');
+  } else g.innerHTML = '<div class="tpw-sub"><i class="fas fa-spinner fa-spin"></i> Loading…</div>';
+
+  // moves
+  var mv = tpwEl('tphMoves'), mb = tpwEl('tphMovesBadges');
+  if (moves) {
+    mb.innerHTML = '<span class="tpw-chip ok">' + (moves.joined || 0) + ' joined</span><span class="tpw-chip up">' + (moves.left || 0) + ' left</span>';
+    mv.innerHTML = (moves.items || []).length
+      ? '<table class="tpw-table"><tr><th>Date</th><th>Learner</th><th>From</th><th>To</th><th>Reason</th></tr>' + moves.items.map(function(i) {
+          return '<tr><td style="white-space:nowrap;">' + tpwE(i.date) + '</td><td>' + tpwE(i.learner) + '</td><td>' + tpwE(i.from) + '</td><td>' + tpwE(i.to) + '</td><td class="tpw-sub">' + tpwE(i.reason) + '</td></tr>';
+        }).join('') + '</table>'
+      : '<div class="tpw-sub" style="padding:8px 0;">No learner moves involving your teachers in the last 30 days.</div>';
+  } else mv.innerHTML = '<div class="tpw-sub"><i class="fas fa-spinner fa-spin"></i> Loading…</div>';
+
+  if (reqs && dash && moves && teachers) tph.loaded = true;
+}
 </script>

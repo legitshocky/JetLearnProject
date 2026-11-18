@@ -276,6 +276,7 @@
       <div class="sidebar-header"><h2><i class="fas fa-rocket"></i> <span>JetLearn</span></h2></div>
       <div class="sidebar-menu">
         <span class="sidebar-section-label">Overview</span>
+        <div class="menu-item" data-page="tpHome" id="tpHomeMenuItem" style="display:none;"><i class="fas fa-gauge"></i><span>Dashboard</span></div>
         <div class="menu-item active" data-page="dashboard"><i class="fas fa-gauge"></i><span>Dashboard</span></div>
         <div class="menu-item" data-page="learnerMigration"><i class="fas fa-exchange-alt"></i><span>Migration Center</span><span class="badge">New</span></div>
         <div class="menu-item" data-page="coursePlanner"><i class="fas fa-route"></i><span>Course Planner</span><span id="coursePlannerAlertBadge" class="badge" style="display:none;background:#ef4444;color:#fff;">0</span></div>
@@ -2207,6 +2208,44 @@
         </div>
       </div>
 
+      <!-- TP Home (Dashboard for TP managers) -->
+      <div id="tpHomePage" class="page-content" style="display: none;">
+        <div class="header">
+          <div>
+            <h1 class="page-title"><i class="fas fa-gauge" style="color:#6366f1;margin-right:8px;"></i>Dashboard</h1>
+            <p class="tpw-sub" id="tphSub">Your teachers and your upskilling requirements at a glance.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" onclick="tphLoad(true)"><i class="fas fa-sync-alt"></i> Refresh</button>
+          </div>
+        </div>
+
+        <div id="tphKpis" class="tpw-cards"></div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start;">
+          <div class="tpw-card" style="border-left-color:#ef4444;">
+            <div class="tpw-top"><span class="tpw-teacher">Needs your attention</span><a href="#" onclick="tphGo('tpWorkspace');return false;" style="margin-left:auto;font-size:.8rem;">Open TP Workspace &rarr;</a></div>
+            <div id="tphAttention" style="margin-top:10px;font-size:.86rem;"></div>
+          </div>
+          <div class="tpw-card" style="border-left-color:#6366f1;">
+            <div class="tpw-top"><span class="tpw-teacher">Audit grades (last audit per teacher)</span></div>
+            <div id="tphGrades" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <div class="tpw-card" style="border-left-color:#10b981;margin-top:16px;">
+          <div class="tpw-top"><span class="tpw-teacher">Learner moves, last 30 days</span><span id="tphMovesBadges" style="display:flex;gap:6px;margin-left:auto;"></span></div>
+          <div id="tphMoves" style="margin-top:10px;overflow-x:auto;"></div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <button class="tpw-btn go" onclick="tphGo('tpWorkspace')">Upskilling requests</button>
+          <button class="tpw-btn" onclick="tphGo('tpWorkspace','teachers')">My teachers</button>
+          <button class="tpw-btn" onclick="tphGo('load')">Teacher Intelligence</button>
+          <button class="tpw-btn" onclick="tphGo('persona')">Teacher Persona</button>
+        </div>
+      </div>
+
       <!-- TP Workspace Page — upskilling requirements for TP managers (admins see all managers) -->
       <div id="tpWorkspacePage" class="page-content" style="display: none;">
         <style>
@@ -3314,7 +3353,7 @@
             <button class="tab-button active" data-tab="generalSettings">General</button>
             <button class="tab-button" data-tab="userManagement" id="userManagementTabBtn" style="display: none;">User Management</button>
             <button class="tab-button" data-tab="jetGuideSettings">JetGuides</button>
-            <button class="tab-button" data-tab="tpManagersSettings">TP Managers</button>
+            <button class="tab-button" data-tab="tpManagersSettings">Team (TP &amp; CLS)</button>
             <button class="tab-button" data-tab="usageSettings">Usage</button>
             <button class="tab-button" data-tab="systemMaintenance">Maintenance</button>
         </div>
@@ -7383,7 +7422,8 @@
     var cached = (typeof allTeacherDetailsCache !== 'undefined' && Array.isArray(allTeacherDetailsCache) && allTeacherDetailsCache.length > 0)
       ? allTeacherDetailsCache : null;
 
-    if (cached && !force) {
+    // a TP manager's AI Dashboard is about THEIR teachers: never reuse the shared all-teachers cache for them
+    if (cached && !force && !window._isTPManager) {
       renderTabDashboard(cached, {}, null);
       _tabLoaded = true;
       // Also fetch escalations in background (lightweight call)
@@ -7405,14 +7445,16 @@
       }
     }
     google.script.run
-      .withSuccessHandler(function(d){ teachers=(d||[]).filter(function(t){return t.name&&t.name.trim();}); if(typeof allTeacherDetailsCache!=='undefined') allTeacherDetailsCache=teachers; done(); })
+      .withSuccessHandler(function(d){ teachers=(d||[]).filter(function(t){return t.name&&t.name.trim();}); if(typeof allTeacherDetailsCache!=='undefined' && !window._isTPManager) allTeacherDetailsCache=teachers; done(); })
       .withFailureHandler(function(){ teachers=cached||[]; done(); })
-      .getTeacherDetailsForTable();
+      .tpwTeacherDetailsScoped(tpwTok(), tpwVA());
     google.script.run
       .withSuccessHandler(function(d){ escalations=d||{}; done(); })
       .withFailureHandler(function(){ done(); })
       .getEscalatedTeachersLast90Days();
   }
+
+  window._aiTabReset = function() { _tabLoaded = false; };
 
   /* ─── wire up ─── */
   document.addEventListener('DOMContentLoaded', function() {

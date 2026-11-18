@@ -1,6 +1,34 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-11-29] — View-as / sign-in chooser lists active TP managers only (V10.65)
+- `TPWorkspaceService.js` `_tpwActiveManagerNames()` (team sheet: Team = TP and Status = Active; falls back to all known names only if the sheet cannot be read) feeds `managers` in `tpwBootstrap`; `managersAll` keeps every name for the TP Workspace request filter.
+
+---
+## [2026-11-28] — Sign-in loading card visible again (V10.64)
+- `JavaScript.html`: `showLoading` reveals `#bgDock` when it is still hidden (the dock is only un-hidden by `loginSuccess`, so "Signing in…" was invisible on the sign-in screen); `hideLoading` hides it again 3.8 s later if nobody is signed in. `tpwApplyRoleUI` no longer hides `#bgDock` for TP managers (only the bell).
+
+---
+## [2026-11-27] — Team (TP & CLS) read from the "TP/CLS Data" sheet (V10.63)
+- `TPWorkspaceService.js`: the old "TP Managers" sheet (App Data) is replaced by the team's own tab "TP/CLS Data" (found in the Migration / App Data / Persona / Audit spreadsheets; columns found by header: name = column A, Email, Status, HS ID, Team; the app appends `Slack ID` (blank, for later Slack DMs), `Invited At`, `First Login`, `Last Login` on the right). `_tpwReadDirectory` / `_tpwReadManagers` (Team = TP) / `_tpwReadClsTeam`; sign-in gate `_tpwFindManagerByEmail` = Team TP + Status Active; HubSpot owner id for tasks from `HS ID`; `tpwListManagers` returns TP + CLS + sheet link + manager names found on teachers but missing from the sheet. The old built-in manager list (`getTPManagers`) no longer feeds the picker.
+- Settings → "Team (TP & CLS)" (`tpwLoadManagers`) is read-only (edit the sheet); actions kept: View teachers, Send invite, automation, coverage check.
+
+---
+## [2026-11-26] — TP managers: Learner History, Teachers, Courses (V10.62)
+- TP Home (`#tpHomePage`, menu item `tpHome` shown only to TP managers / view-as, first under Overview; they land here after login): KPIs from `tpwGetRequests`, `tpwTPManagerDashboard`, `tpwTeacherDetailsScoped`; new `tpwRecentMoves(token, days, viewAs)` reads the Audit Log Migration rows where the learner left / joined one of the manager's teachers (`_tpwScopeHas` handles name spellings).
+- Teacher Intelligence for TP managers: AI Dashboard + TP Dashboard tabs shown again (`tpwApplyRoleUI`); AI tab loads `tpwTeacherDetailsScoped` and ignores the shared cache for them (`Index.html` `loadTabData`); TP Dashboard select locked to their own manager and served by `tpwTPManagerDashboard(token, name, from, to, viewAs)` (server forces the caller's own name); Persona & Replacement Engine tab uses the full `getTeacherDetailsForTable` again and Find Replacement is visible.
+- `JavaScript.html`: `switchPage` allows `historyPage`, `teachersPage`, `coursesPage`, `teacherProfilePage` for TP managers / "view as"; `tpwApplyRoleUI` keeps the `history`, `teachers`, `courses` menu items and the "Data" section label. `loadTeachersPage` uses `tpwTeacherDetailsScoped` (own teachers only); the Edit button, Add Teacher and Add Course buttons are hidden for them (imported data).
+
+---
+## [2026-11-25] — Re-ask the parent when a reply is not an address (V10.61)
+- `KitTrackingService.js` `handleKitAddressReply`: for a reply that fails `_kitLooksLikeAddress`, `sendKitAddressLinkWhatsApp` re-sends the address link (throttled to once per 12 h per learner via ScriptProperties `KIT_NOTADDR_REASK_<jlid>`); the single deal note now says whether the parent was asked again.
+
+---
+## [2026-11-24] — Stop repeated "[Kit Address] Parent replied…" notes (V10.60)
+- `Code.js` doPost (WATI webhook): handles each `whatsappMessageId` / `id` once (CacheService, 6 h) so a redelivered webhook is ignored.
+- `KitTrackingService.js` `handleKitAddressReply`: the "not saved as an address" deal note is written once per learner + reply text (ScriptProperties `KIT_NOTADDR_<hash>`, 3 days; case / spacing ignored); repeats return without a HubSpot call.
+
+---
 ## [2026-11-23] — No teacher emails for sales-pitch kits (V10.59)
 - `KitTeacherNotifyService.js`: `_ktIsSalesPitch(reason)` (`/sales\s*pitch/i` on the row's Reason column). `kitTeacherNotify` returns `{ skipped: true, salesPitch: true }` before anything is composed or sent, so every event (ordered, delayed, late, check_cls, delivered, reorder, cancelled, and the manual Message Parent "tell the teacher" tick) is skipped; `kitTeacherFollowups` skips those rows up front.
 
