@@ -502,7 +502,7 @@ function emailMonthlyReport() {
         </div>
     `;
 
-    MailApp.sendEmail({
+    sendAppMail({
         to: CONFIG.EMAIL.REPORT_RECIPIENTS,
         subject: subject,
         htmlBody: htmlBody,
@@ -648,7 +648,7 @@ function emailReportNow(params) {
             </div>
         `;
 
-        MailApp.sendEmail({
+        sendAppMail({
             to: CONFIG.EMAIL.REPORT_RECIPIENTS,
             subject: subject,
             htmlBody: htmlBody,

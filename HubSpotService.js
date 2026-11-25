@@ -1191,7 +1191,7 @@ function runDailyAIAudit(manualTrigger = false) {
         `;
       });
       
-      MailApp.sendEmail({
+      sendAppMail({
         to: CONFIG.EMAIL.AUDIT_REPORT_RECIPIENTS,
         subject: `[ACTION REQUIRED] Daily Onboarding Audit Found ${mismatches.length} Mismatches`,
         htmlBody: htmlBody,
@@ -1207,7 +1207,7 @@ function runDailyAIAudit(manualTrigger = false) {
 
   } catch (error) {
     Logger.log(`FATAL ERROR in Daily AI Audit: ${error.message}`);
-    MailApp.sendEmail({
+    sendAppMail({
         to: CONFIG.EMAIL.AUDIT_REPORT_RECIPIENTS,
         subject: `[ERROR] Daily Onboarding AI Audit Failed to Run`,
         body: `The automated daily audit encountered a critical error and could not complete. Please check the script logs.\n\nError: ${error.message}`,

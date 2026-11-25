@@ -490,8 +490,28 @@ function getTemplatesForReason(reason) {
 // =============================================
 const WATI_ONBOARDING_CONFIG = {
   WELCOME_TEMPLATE_NAME: "onboarding_link", 
-  REMINDER_TEMPLATE_NAME: "onboarding_reminder",  
+  REMINDER_TEMPLATE_NAME: "onboarding_reminder",
+  // Sent right after the reminder. UTILITY template with the App Guide PDF as its DOCUMENT header.
+  // Create it in WATI with this exact name + the text in JL_APP_TEMPLATE_TEXT (variables: parent_name, learner_name).
+  APP_TEMPLATE_NAME: "jetlearn_app_onboarding_guide",
 };
+
+var JL_APP_TEMPLATE_TEXT = [
+  "Hi {{parent_name}},",
+  "",
+  "Welcome to JetLearn! You can now manage {{learner_name}}'s classes yourself in the JetLearn App: view upcoming classes, join Zoom, reschedule or cancel, and book make-up classes.",
+  "",
+  "To get started:",
+  "1. Open the app using the button below",
+  "2. Sign in with your registered mobile number and the OTP sent by SMS",
+  "3. Add it to your home screen (Android: Profile > Install App | iPhone: Share > Add to Home Screen)",
+  "",
+  "The attached User Guide explains how scheduling, rescheduling and make-up classes work. Your regular classes continue as scheduled.",
+  "",
+  "Questions? Reply here or write to hello@jet-learn.com.",
+  "",
+  "Team JetLearn"
+].join("\n");
 
 /**
  * Helper: Sends the 2-step Onboarding WhatsApp sequence
@@ -535,6 +555,18 @@ function sendOnboardingWhatsAppSequence(data) {
     results.push(res2.success ? "Msg 2: Sent" : "Msg 2: Failed");
   } catch (e) {
     results.push("Msg 2 Error: " + e.message);
+  }
+
+  // Msg 3: how to use the JetLearn App for scheduling / rescheduling (never blocks the onboarding)
+  try {
+    Utilities.sleep(1500);
+    const res3 = sendWatiMessage(phone, WATI_ONBOARDING_CONFIG.APP_TEMPLATE_NAME, [
+      { name: "parent_name", value: String(data.parentName || "there").trim().split(/\s+/)[0] },
+      { name: "learner_name", value: String(data.learnerName || "your child").trim() }
+    ]);
+    results.push(res3.success ? "Msg 3 (App): Sent" : "Msg 3 (App): Failed");
+  } catch (e) {
+    results.push("Msg 3 (App) Error: " + e.message);
   }
 
   return results;

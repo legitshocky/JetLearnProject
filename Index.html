@@ -762,7 +762,7 @@
                 <div class="form-section-title"><span class="sec-icon c-pink"><i class="fas fa-chalkboard-teacher"></i></span>Teacher &amp; Booking</div>
                 <div class="form-grid">
                 <div class="form-group"><label for="oldTeacher" class="form-label">Old Teacher (Optional)</label><select id="oldTeacher" class="form-control form-select"><option value="" disabled selected>Select old teacher</option></select></div>
-                <div class="form-group"><label for="newTeacher" class="form-label">New Teacher</label><select id="newTeacher" class="form-control form-select" required><option value="" disabled selected>Select new teacher</option></select></div>
+                <div class="form-group"><label for="newTeacher" class="form-label">New Teacher <a href="#" onclick="migReopenIntel();return false;" style="font-weight:500;font-size:0.75rem;margin-left:8px;"><i class="fas fa-graduation-cap"></i> Upskilling &amp; history</a></label><select id="newTeacher" class="form-control form-select" required><option value="" disabled selected>Select new teacher</option></select></div>
                 <div class="form-group full-width" style="background:#f8faff;border:1px solid #e0e7ff;border-radius:10px;padding:14px 16px;">
                   <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;">
                     <div style="flex:1;min-width:260px;">
@@ -1004,6 +1004,7 @@
                   <div class="mig-sum-btns">
                     <button type="button" class="mig-btn mig-pri" onclick="migSubmit()"><i class="fas fa-paper-plane"></i> Submit Migration</button>
                     <button type="button" class="mig-btn" onclick="migReviewWa()"><i class="fab fa-whatsapp"></i> Review WA</button>
+                    <button type="button" class="mig-btn" onclick="migReopenIntel()" title="Open the teacher history and upskilling check again"><i class="fas fa-graduation-cap"></i> Upskilling</button>
                   </div>
                 </aside>
               </div> <!-- End of formc-shell -->

@@ -238,8 +238,11 @@ function _ktSend(threadId, f, people, spec) {
     try {
       var th = GmailApp.getThreadById(threadId);
       if (th) {
-        try { th.replyAll(plain, { htmlBody: html, name: CONFIG.EMAIL.FROM_NAME, from: CONFIG.EMAIL.FROM }); }
-        catch (fe) { th.replyAll(plain, { htmlBody: html, name: CONFIG.EMAIL.FROM_NAME }); }
+        var so = _emailSenderOptions();
+        var ro = { htmlBody: html, name: CONFIG.EMAIL.FROM_NAME };
+        if (so.from) ro.from = so.from;
+        try { th.replyAll(plain, ro); }
+        catch (fe) { delete ro.from; th.replyAll(plain, ro); }
         return { threadId: threadId, replied: true };
       }
     } catch (te) { Logger.log('[KitTeacher] reply in thread failed, sending a new message: ' + te.message); }

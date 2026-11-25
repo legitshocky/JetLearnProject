@@ -1,6 +1,29 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-04] — Parent onboarding email polish (V10.70)
+- `EmailService.js` `_parentOnboardingView` (tidy values + ready-made link cells), `ParentOnboardingTemplate.html` app section (real first class on the phone card, no nav/caption, Join Class linked), Teacher row, footer year, dark-mode safe colour classes.
+
+---
+## [2026-12-03] — Out of Operation fix, clean parent email, JetLearn App onboarding (V10.69)
+- `TeacherService.js`: events titled 'Out of Operation...' no longer block availability slots (3 places; CAL_CACHE_VER v8).
+- `EmailService.js` `_waTextToHtml`: parent fallback email strips U+FFFD, restores icons, linkifies URLs, paragraphs. Onboarding email attaches the App Guide PDF.
+- `AppGuidePdf.js` (embedded PDF + `getAppGuidePdfBlob`), `firebase-hosting/public/app-guide/` (hosted copy), `ParentOnboardingTemplate.html` App section, `WatiService.js` onboarding Msg 3 `jetlearn_app_onboarding_guide` + `JL_APP_TEMPLATE_TEXT`.
+
+---
+## [2026-12-02] — Stop a migration + reopen upskilling check (V10.68)
+- `EmailService.js`: `cancelMigrationRun(runId)` sets cache flag `MIG_CANCEL_<runId>` (30 min); `_migStopIfCancelled` checkpoints in `sendMigrationEmail` before practice doc, teacher emails, old-teacher email, WATI, parent email, upskill note, deal update and certificate. Returns `{cancelled:true}`, audit status `Cancelled`.
+- `JavaScript.html`: `showLoading(msg, steps, {stop})`, `bgStopTask`, closing a running migration card confirms + stops; `window.migReopenIntel`. `Index.html`: Upskilling button in the summary panel and link by New Teacher.
+
+---
+## [2026-12-01] — One email sender for the whole app (V10.67)
+- `EmailService.js` `sendAppMail(msg)` (MailApp-shaped: to, cc, bcc, subject, htmlBody | body, name, replyTo, attachments, inlineImages; a caller's `from` is ignored) sends with `GmailApp` using `_emailSenderOptions()`. `sendTrackedEmail` and every former `MailApp.sendEmail({...})` (EmailQueueService, EmailService test mail, HubSpotService audit mails, KitTrackingService call-parent + escalation, ParentWillBuyService escalation + free-text alert, ReportService x2, UserService password reset) plus the two TP alert mails (`LearnerProgressionService`, `TeacherService`) now call it. Certificate emails already sent as hello@ with `GmailApp` and are unchanged.
+
+---
+## [2026-11-30] — App emails can go out as hello@ (V10.66)
+- `EmailService.js`: `_emailSenderOptions()` ({ from, replyTo } - `from` only when `CONFIG.EMAIL.FROM` is the running account or a verified Gmail alias; checked once per 6 h via `GmailApp.getAliases()`), `checkEmailSender()` (editor diagnostic, sends nothing). `sendTrackedEmail` now sends with `GmailApp.sendEmail` (MailApp has no `from` option, so every tracked email left the deploying account) with `from` when usable and `replyTo` hello@. `KitTeacherNotifyService.js` `_ktSend` uses the same options for thread replies.
+
+---
 ## [2026-11-29] — View-as / sign-in chooser lists active TP managers only (V10.65)
 - `TPWorkspaceService.js` `_tpwActiveManagerNames()` (team sheet: Team = TP and Status = Active; falls back to all known names only if the sheet cannot be read) feeds `managers` in `tpwBootstrap`; `managersAll` keeps every name for the TP Workspace request filter.
 

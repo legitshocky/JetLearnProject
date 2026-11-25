@@ -646,7 +646,7 @@ function requestPasswordReset(email) {
       <p>Thanks,<br>The JetLearn Team</p>
     `;
 
-    MailApp.sendEmail({
+    sendAppMail({
       to: email,
       subject: 'JetLearn System - Password Reset Request',
       htmlBody: emailBody,

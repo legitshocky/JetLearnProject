@@ -105,6 +105,12 @@
       .btn-refer { background-color: #10b981 !important; color: #ffffff !important; }
 
       .dark-mode-yellow-link { color: #f7d317 !important; }
+      .on-yellow, td.on-yellow, p.on-yellow { color: #000000 !important; }
+      .lbl-green, p.lbl-green { color: #10b981 !important; }
+      .lbl-yellow, p.lbl-yellow { color: #f7d317 !important; }
+      .lbl-grey, p.lbl-grey { color: #9aa4b5 !important; }
+      .txt-soft, p.txt-soft, td.txt-soft { color: #cfd6e2 !important; }
+      .txt-muted, p.txt-muted, td.txt-muted { color: #9aa4b5 !important; }
     }
     
     /* Outlook Dark Mode Support */
@@ -125,6 +131,12 @@
     [data-ogsc] .dark-mode-subtle-text { color: #bbbbbb !important; }
     [data-ogsc] .dark-mode-border { border-bottom-color: #444444 !important; }
     [data-ogsc] .dark-mode-yellow-link { color: #f7d317 !important; }
+    [data-ogsc] .on-yellow { color: #000000 !important; }
+    [data-ogsc] .lbl-green { color: #10b981 !important; }
+    [data-ogsc] .lbl-yellow { color: #f7d317 !important; }
+    [data-ogsc] .lbl-grey { color: #9aa4b5 !important; }
+    [data-ogsc] .txt-soft { color: #cfd6e2 !important; }
+    [data-ogsc] .txt-muted { color: #9aa4b5 !important; }
     
     /* Gmail Dark Mode - Partial Support */
     u + .body { background-color: #121212 !important; }
@@ -160,7 +172,7 @@
     <tr>
       <td align="center" style="padding: 20px 15px;">
         
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="800" class="mobile-full email-container" style="max-width: 800px; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden;">
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="800" class="mobile-full email-container" style="max-width: 800px; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden;" bgcolor="#ffffff">
           
           <!-- Header Section -->
           <tr>
@@ -188,7 +200,7 @@
                 <tr>
                   <td align="center">
                     <h2 class="dark-mode-text" style="color: #000000; font-size: 28px; font-weight: 700; margin: 0 0 20px 0;">
-                      Hello <span style="color: #f7d317;"><?!= data.parentName ?></span>!
+                      Hello <span style="color: #f7d317;"><?= data.parentName || 'there' ?></span>!
                     </h2>
                     <div style="width: 80px; height: 4px; background: #f7d317; margin: 0 auto 30px; border-radius: 2px;"></div>
                     <p class="dark-mode-light-text" style="max-width: 600px; margin: 0 auto; color: #333333; font-size: 16px; line-height: 1.6;">
@@ -213,7 +225,7 @@
                   <tr>
                     <td align="center" style="padding-bottom: 40px;">
                       <h2 class="dark-mode-text" style="color: #000000; font-size: 28px; font-weight: 700; margin: 0 0 15px 0;">
-                        <span style="color: #f7d317;"><?!= data.learnerName ?></span>'s Learning Journey
+                        <span style="color: #f7d317;"><?= data.learnerName ?></span>'s Learning Journey
                       </h2>
                       <div style="width: 100px; height: 4px; background: #f7d317; margin: 0 auto; border-radius: 2px;"></div>
                     </td>
@@ -232,26 +244,32 @@
                               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Student Name</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= data.learnerName ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= data.learnerName ?></td>
                                 </tr>
-                                <? if (data.age) { ?>
+                                <? if (v.ageText) { ?>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Age</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= data.age ?> years</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.ageText ?></td>
                                 </tr>
                                 <? } ?>
                                 <tr class="dark-mode-border">
+                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Teacher</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.teacher ?></td>
+                                </tr>
+                                <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Course</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= data.course ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.course ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Total Sessions</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= data.sessions || 'As per plan' ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.sessionsText ?></td>
                                 </tr>
+                                <? if (v.invoiceAttached) { ?>
                                 <tr class="dark-mode-border">
-                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Invoice Details / Payment Plan</td>
+                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Invoice &amp; Payment Plan</td>
                                   <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">Attached</td>
                                 </tr>
+                                <? } ?>
                                 <tr>
                                   <td class="dark-mode-text" style="padding: 14px 0 0 0; font-weight: 600; font-size: 14px; color: #000000;">Progress Reviews</td>
                                   <td class="dark-mode-light-text" style="padding: 14px 0 0 0; color: #666666; text-align: right; font-size: 14px;">Every 11th class</td>
@@ -267,30 +285,27 @@
                                 <span style="display: inline-block; width: 8px; height: 8px; background: #f7d317; border-radius: 50%; margin-right: 10px; vertical-align: middle;"></span>Class Schedule
                               </h3>
                               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-                              <tr class="dark-mode-border">
-                                <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Starting Date</td>
-                                <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">
-                                  
-                                  <!-- THIS IS THE ONLY LINE YOU NEED -->
-                                  <?!= (data.startDate || data.startingDate || '').split('-').reverse().join('-') ?>
-                                  
-                                </td>
-                              </tr>
                                 <tr class="dark-mode-border">
-                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Class Timings</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= data.classTimings || 'To be scheduled' ?></td>
+                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Starting Date</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.startDate ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
+                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Class Timings</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= v.timingsHtml ?></td>
+                                </tr>
+                                <? if (v.endDate) { ?>
+                                <tr class="dark-mode-border">
+                                  <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Plan Valid Till</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.endDate ?></td>
+                                </tr>
+                                <? } ?>
+                                <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Zoom Link</td>
-                                  <td style="padding: 14px 0; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">
-                                    <a href="<?!= data.zoomLink || '#' ?>" style="color: #f7d317; text-decoration: none; font-weight: 600;" class="dark-mode-yellow-link">Join Class</a>
-                                  </td>
+                                  <td style="padding: 14px 0; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= v.zoomCellHtml ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Practice Materials</td>
-                                  <td style="padding: 14px 0; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">
-                                    <a href="<?!= data.practiceDocumentLink || '#' ?>" style="color: #f7d317; text-decoration: none; font-weight: 600;" class="dark-mode-yellow-link">Download</a>
-                                  </td>
+                                  <td style="padding: 14px 0; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= v.practiceCellHtml ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">System Required</td>
@@ -316,6 +331,150 @@
             </td>
           </tr>
           
+          <!-- JetLearn App Section -->
+          <tr>
+            <td class="bg-white mobile-p-20" style="padding: 55px 30px 20px 30px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                <tr>
+                  <td align="center">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto 18px auto;">
+                      <tr><td class="on-yellow" style="background: #f7d317; border-radius: 20px; padding: 6px 16px; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #000000;" bgcolor="#f7d317">NEW &nbsp;&middot;&nbsp; THE JETLEARN APP</td></tr>
+                    </table>
+                    <h2 class="dark-mode-text" style="color: #000000; font-size: 28px; font-weight: 700; margin: 0 0 15px 0;">
+                      Your child's classes, <span style="color: #f7d317;">in your pocket</span>
+                    </h2>
+                    <div style="width: 80px; height: 4px; background: #f7d317; margin: 0 auto 28px; border-radius: 2px;"></div>
+                    <p class="dark-mode-light-text" style="max-width: 600px; margin: 0 auto 40px auto; color: #333333; font-size: 16px; line-height: 1.6;">
+                      Exam week? A family trip? Plans change, and now your schedule can too. Join, reschedule or book a make-up class in a few taps, from your phone, any time of day.
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- Phone preview + what you can do -->
+                <tr>
+                  <td>
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                      <tr>
+                        <td class="mobile-stack-card has-mb" width="42%" valign="top" style="padding-right: 15px;">
+                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background: #1E2127; border-radius: 22px; border: 6px solid #2A3444;" bgcolor="#1E2127">
+                            <tr><td style="padding: 22px 20px 6px 20px;">
+                              <p style="margin: 0 0 14px 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #9aa4b5;" class="txt-muted">NEXT CLASS</p>
+                              <p style="margin: 0 0 2px 0; font-size: 20px; font-weight: 800; color: #ffffff;"><?= v.firstSlot ?></p>
+                              <p style="margin: 0 0 16px 0; font-size: 13px; color: #cfd6e2;" class="txt-soft">Starts <?= v.startDate ?> &middot; with <?= v.teacher ?></p>
+                              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td align="center" class="on-yellow" style="background: #f7d317; border-radius: 8px; padding: 0; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317"><?!= v.joinBtnHtml ?></td></tr></table>
+                            </td></tr>
+                            <tr><td style="padding: 16px 20px 6px 20px;">
+                              <p style="margin: 0 0 6px 0; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #9aa4b5;" class="txt-muted">SUBSCRIPTION PROGRESS</p>
+                              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr>
+                                <td width="100%" style="background: #3a4558; height: 8px; border-radius: 4px; font-size: 1px; line-height: 8px;" bgcolor="#3a4558">&nbsp;</td>
+                              </tr></table>
+                              <p style="margin: 6px 0 0 0; font-size: 12px; color: #cfd6e2;" class="txt-soft"><?= v.progressText ?></p>
+                            </td></tr>
+                          </table>
+                        </td>
+
+                        <td class="mobile-stack-card" width="58%" valign="top" style="padding-left: 15px;">
+                          <div class="card" style="padding: 26px 28px;">
+                            <h3 class="dark-mode-text" style="color: #000000; font-size: 20px; font-weight: 700; margin: 0 0 18px 0;">
+                              <span style="display: inline-block; width: 8px; height: 8px; background: #f7d317; border-radius: 50%; margin-right: 10px; vertical-align: middle;"></span>What you can do
+                            </h3>
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                              <tr class="dark-mode-border">
+                                <td style="padding: 12px 0; border-bottom: 1px solid #e5e5e5;">
+                                  <p class="dark-mode-text" style="margin: 0 0 2px 0; font-weight: 700; font-size: 14px; color: #000000;">Join in one tap</p>
+                                  <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.5; color: #666666;">Your next class, teacher and Zoom button, right on the home screen.</p>
+                                </td>
+                              </tr>
+                              <tr class="dark-mode-border">
+                                <td style="padding: 12px 0; border-bottom: 1px solid #e5e5e5;">
+                                  <p class="dark-mode-text" style="margin: 0 0 2px 0; font-weight: 700; font-size: 14px; color: #000000;">Cancel or reschedule</p>
+                                  <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.5; color: #666666;">See what happens to your credit <em>before</em> you confirm.</p>
+                                </td>
+                              </tr>
+                              <tr class="dark-mode-border">
+                                <td style="padding: 12px 0; border-bottom: 1px solid #e5e5e5;">
+                                  <p class="dark-mode-text" style="margin: 0 0 2px 0; font-weight: 700; font-size: 14px; color: #000000;">Book make-up classes</p>
+                                  <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.5; color: #666666;">Only slots that really fit are shown, so there are no clashes.</p>
+                                </td>
+                              </tr>
+                              <tr>
+                                <td style="padding: 12px 0 0 0;">
+                                  <p class="dark-mode-text" style="margin: 0 0 2px 0; font-weight: 700; font-size: 14px; color: #000000;">Track progress</p>
+                                  <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.5; color: #666666;">Classes done and left, certificates and your full class history.</p>
+                                </td>
+                              </tr>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- JetLearn App: get started -->
+          <tr>
+            <td class="bg-white mobile-p-20" style="padding: 50px 30px 55px 30px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                <tr>
+                  <td align="center" style="padding-bottom: 30px;">
+                    <h3 class="dark-mode-text" style="color: #000000; font-size: 22px; font-weight: 700; margin: 0 0 12px 0;">Ready in <span style="color: #f7d317;">60 seconds</span></h3>
+                    <div style="width: 60px; height: 4px; background: #f7d317; margin: 0 auto; border-radius: 2px;"></div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+                      <tr>
+                        <td class="mobile-stack-card has-mb" width="33%" valign="top" style="padding-right: 8px;">
+                          <div class="card" style="padding: 22px 20px;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">1</td></tr></table>
+                            <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Sign in</p>
+                            <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;">Open the app and enter the mobile number you registered with. A one-time code arrives by SMS.</p>
+                          </div>
+                        </td>
+                        <td class="mobile-stack-card has-mb" width="34%" valign="top" style="padding: 0 4px;">
+                          <div class="card" style="padding: 22px 20px;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">2</td></tr></table>
+                            <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Add it to your phone</p>
+                            <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;"><strong>Android:</strong> Profile &rarr; Install App.<br><strong>iPhone:</strong> Share &rarr; Add to Home Screen.</p>
+                          </div>
+                        </td>
+                        <td class="mobile-stack-card" width="33%" valign="top" style="padding-left: 8px;">
+                          <div class="card" style="padding: 22px 20px;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">3</td></tr></table>
+                            <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Manage with ease</p>
+                            <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;">More than one learner? Use <em>Switch Course</em> on the Profile page to move between them.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding-top: 34px;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+                      <tr>
+                        <td align="center" class="button-stack" style="padding: 0 8px;">
+                          <a href="https://scheduling.jetlearn.com" class="btn btn-email">Open the JetLearn App</a>
+                        </td>
+                        <td align="center" class="button-stack" style="padding: 0 8px;">
+                          <a href="https://jetlearn-kit-links.web.app/app-guide/JetLearn-App-Guide.pdf" class="btn" style="background: #1E2127; border: 2px solid #f7d317; color: #ffffff; padding: 14px 26px; font-size: 16px;">Read the User Guide</a>
+                        </td>
+                      </tr>
+                    </table>
+                    <p class="dark-mode-subtle-text" style="margin: 26px auto 0 auto; max-width: 560px; font-size: 13px; line-height: 1.7; color: #777777;">
+                      The User Guide (PDF) is also attached to this email. It covers the make-up rules, changing your weekly slot and what every class status means.<br>
+                      We are in beta and building this with families like yours: tell us what to improve in <strong>Profile &rarr; Send Feedback</strong>. Your regular classes continue exactly as before.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
           <!-- JetGuide & Referral Section -->
           <tr>
             <td class="bg-graphite" style="padding: 50px 30px;">
@@ -323,7 +482,7 @@
                 <tr>
                   <td align="center">
                     <h2 style="color: #ffffff; font-size: 28px; font-weight: 700; margin: 0 0 5px 0;">
-                      Meet Your JetGuide - <span style="color: #f7d317;"><?!= data.jetGuideName ?></span>
+                      Meet Your JetGuide - <span style="color: #f7d317;"><?= v.jetGuide ?></span>
                     </h2>
                     <p style="font-weight: 600; color: #ffffff; font-size: 13px; margin: 0 0 40px 0; letter-spacing: 1px; opacity: 0.7;">YOUR SUPPORT & GROWTH PARTNER</p>
                     
@@ -377,7 +536,7 @@
                         </td>
                       </tr>
                     </table>
-                    <p class="dark-mode-subtle-text" style="color: #bbbbbb; font-size: 11px; margin: 0; opacity: 0.7;">© 2025 JetLearn Technologies • Building Future Innovators</p>
+                    <p class="dark-mode-subtle-text" style="color: #bbbbbb; font-size: 11px; margin: 0; opacity: 0.7;">© <?= new Date().getFullYear() ?> JetLearn Technologies • Building Future Innovators</p>
                   </td>
                 </tr>
               </table>

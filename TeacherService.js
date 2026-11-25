@@ -1346,7 +1346,7 @@ function searchMatchingTeachers(requestData) {
     // Fetch and cache available 1-hour slots for a teacher's calendar on a given date.
     // Returns [] if no availability events; null if calendar inaccessible (don't penalise teacher).
     var _scriptCache = CacheService.getScriptCache();
-    var CAL_CACHE_VER = 'v7'; // bumped: DST helper fix invalidates stale slots
+    var CAL_CACHE_VER = 'v8'; // bumped: DST helper fix invalidates stale slots
     function fetchTeacherCalendarSlots(calId, dateStr, teacherName, teacherEmail) {
       var ck = CAL_CACHE_VER + '_' + calId + '_' + dateStr;
       if (_calSlotCache[ck] !== undefined) return _calSlotCache[ck];
@@ -1376,8 +1376,10 @@ function searchMatchingTeachers(requestData) {
           return AVAIL_KEYWORDS.some(function(kw) { return t.indexOf(kw) > -1; });
         });
         // All other events on teacher's own calendar = blocked time
+        // "Out of Operation Hours" is a company-wide marker, not a teacher commitment: it must not hide a slot the teacher opened as availability.
         var blockedEvts = allEvts.filter(function(e) {
           var t = e.getTitle().toLowerCase();
+          if (t.indexOf('out of operation') > -1) return false;
           return !AVAIL_KEYWORDS.some(function(kw) { return t.indexOf(kw) > -1; });
         });
         // Also block any master-calendar events where this teacher is an attendee
@@ -1497,6 +1499,8 @@ function searchMatchingTeachers(requestData) {
             var eMs = new Date(item.end.dateTime).getTime();
             if (AVAIL_KEYWORDS.some(function(kw) { return title.indexOf(kw) > -1; })) {
               availEvts.push({ startMs: sMs, endMs: eMs });
+            } else if (title.indexOf('out of operation') > -1) {
+              // company-wide marker, never blocks a teacher's availability hours
             } else {
               blockedEvts.push({ startMs: sMs, endMs: eMs });
             }
@@ -3550,7 +3554,7 @@ function testCalendarSlotAvailability() {
     // ── Everything else on teacher's own calendar = blocked time ──
     var blockedEvents = allEvents.filter(function(ev) {
       var t = ev.getTitle().toLowerCase();
-      return !AVAIL_KW.some(function(kw) { return t.indexOf(kw) > -1; });
+      return t.indexOf('out of operation') < 0 && !AVAIL_KW.some(function(kw) { return t.indexOf(kw) > -1; });
     });
 
     if (availEvents.length === 0) {
@@ -3976,10 +3980,7 @@ function checkAndSendRedFlagAlerts() {
         + '— JetLearn Automated Alert';
 
       try {
-        GmailApp.sendEmail(tpManagerEmail, subject, body, {
-          from: CONFIG.EMAIL.FROM,
-          name: 'JetLearn Alerts'
-        });
+        sendAppMail({ to: tpManagerEmail, subject: subject, body: body, name: 'JetLearn Alerts' });
         // Log to Alert Log
         var logId = Utilities.getUuid();
         alertSheet.appendRow([

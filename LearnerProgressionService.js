@@ -1037,7 +1037,7 @@ function requestTPUpskilling(jlid, teacherName, courseName, fastPace) {
               ? 'Please prioritise completing ' + teacherName + '\'s upskilling on "' + courseName + '" before the current course ends.'
               : 'Please arrange upskilling for ' + teacherName + ' on "' + courseName + '" immediately — current course is nearing completion.')
           + '\n\nRegards,\nJetLearn CLS System';
-        GmailApp.sendEmail(tpManagerEmail, subject, body, { name: 'JetLearn CLS' });
+        sendAppMail({ to: tpManagerEmail, subject: subject, body: body, name: 'JetLearn CLS' });
       } catch(me) {
         Logger.log('[LP] TP upskill email failed: ' + me.message);
       }

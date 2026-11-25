@@ -295,7 +295,7 @@ function _sendEmailQueueAlert(alerts) {
       + '<\/tr>' + rows + '<\/table>'
       + '<p style="color:#64748b;font-size:12px;">Check the "Email Queue" sheet for full details.<\/p>';
 
-    MailApp.sendEmail({
+    sendAppMail({
       to: 'sourav.pal@jet-learn.com',
       subject: '⚠ Email Queue: ' + alerts.length + ' issue(s) — ' + new Date().toDateString(),
       htmlBody: html

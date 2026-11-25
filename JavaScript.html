@@ -1598,6 +1598,7 @@ function bkcDoCancel() {
                     '<p id="bgMsg_' + t.id + '">' + escapeHtml(t.message) + '<\/p>' +
                     '<div id="bgElapsed_' + t.id + '">Elapsed 0s<\/div>' +
                 '<\/div>' +
+                (t.stopFn ? '<button id="bgStop_' + t.id + '" class="btn btn-outline btn-sm" style="margin-right:6px;color:#dc2626;border-color:#fca5a5;white-space:nowrap;" onclick="bgStopTask(' + t.id + ')" title="Stop what is still to come"><i class="fas fa-stop-circle"><\/i> Stop<\/button>' : '') +
                 '<button class="bg-card-x" onclick="bgDismissCard(' + t.id + ')" title="Dismiss"><i class="fas fa-times"><\/i><\/button>' +
             '<\/div>' +
             '<div class="loading-timeline-list" id="bgTimeline_' + t.id + '"><\/div>' +
@@ -1698,8 +1699,26 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
         _bgRenderBell();
     }
 
+    // Stop a running task that supports it (a migration): asks the server to stop before its next step. Steps already done stay done.
+    function bgStopTask(id, fromClose) {
+        var t = _bgTaskById(id);
+        if (!t || t.status !== 'running' || !t.stopFn || t.stopRequested) return;
+        if (!fromClose && !confirm('Stop this now?\n\nWhatever already ran stays done; nothing after the current step will be sent.')) return;
+        t.stopRequested = true;
+        try { t.stopFn(); } catch (e) { console.warn('[stop]', e); }
+        var msg = document.getElementById('bgMsg_' + id);
+        if (msg) msg.textContent = 'Stopping after the current step\u2026';
+        var b = document.getElementById('bgStop_' + id);
+        if (b) { b.disabled = true; b.textContent = 'Stopping\u2026'; }
+    }
+
     function bgDismissCard(id) {
         var t = _bgTaskById(id);
+        // closing the card of a migration that is still running stops it
+        if (t && t.status === 'running' && t.stopFn && !t.stopRequested) {
+            if (!confirm('Close this and STOP the migration?\n\nWhatever already ran stays done; nothing after the current step will be sent.')) return;
+            bgStopTask(id, true);
+        }
         if (t) t.dismissed = true;
         var card = document.getElementById('bgCard_' + id);
         if (card && card.parentNode) card.parentNode.removeChild(card);
@@ -1766,12 +1785,12 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
         }).join('');
     }
 
-    function showLoading(message = 'Processing...', steps) {
+    function showLoading(message = 'Processing...', steps, opts) {
         // The task dock is hidden on the sign-in screen (it belongs to the app), which made "Signing in…" invisible. Show it while something is loading.
         var _dk = document.getElementById('bgDock');
         if (_dk && _dk.style.display === 'none') { _dk.style.display = ''; _dk.setAttribute('data-auto', '1'); _dk.classList.add('bg-center'); }
         var id = ++_bgSeq;
-        var t = { id: id, message: message, steps: steps || [], status: 'running', startedAt: Date.now(), doneAt: null, timer: null, dismissed: false };
+        var t = { id: id, message: message, steps: steps || [], status: 'running', startedAt: Date.now(), doneAt: null, timer: null, dismissed: false, stopFn: (opts && typeof opts.stop === 'function') ? opts.stop : null, stopRequested: false };
         _bgTasks.unshift(t);
         // Cap history — never drop a running task, only trim old finished ones.
         if (_bgTasks.length > 40) {
@@ -2603,10 +2622,17 @@ function submitMigrationForm(e) {
       showConfirm('Confirm Migration', "Migrate " + (migrationData.learner) + " to " + (migrationData.newTeacher) + "?", confirmed => {
         if (confirmed) {
           var migrationTimelineSteps = getMigrationTimelineSteps(migrationData);
-          showLoading('Processing migration...', migrationTimelineSteps);
+          var migRunId = 'mig_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+          migrationData._runId = migRunId;
+          showLoading('Processing migration...', migrationTimelineSteps, { stop: function() { google.script.run.cancelMigrationRun(migRunId); } });
           google.script.run
             .withSuccessHandler(result => {
               finalizeLoadingTimeline(result, migrationTimelineSteps);
+              if (result && result.cancelled) {
+                // stopped by you: keep the form as it is so nothing is lost
+                showToast('info', 'Migration stopped', result.message || 'Stopped.', 9000);
+                return;
+              }
               if (result && result.success) {
                 if (result.watiError) {
                   // WhatsApp failed — show fallback modal
@@ -9422,6 +9448,7 @@ function triggerMigrationIntelligence() {
           google.script.run
             .withSuccessHandler(function(result) {
               if (window._mipReqVersion !== myReqVersion) return; // stale response — newer request superseded this
+              window._mipLoadedKey = jlid + '|' + newTeacher;
               renderMigrationIntelPanel(result);
             })
             .withFailureHandler(function(err) {
@@ -9433,6 +9460,16 @@ function triggerMigrationIntelligence() {
             .checkNewTeacherForLearner(jlid, newTeacher, slotParams);
         }, 600);
       }
+
+      // Bring the Migration Intelligence / upskilling dialog back after it was closed (instantly if it is already loaded for this learner + teacher)
+      window.migReopenIntel = function(forceRefresh) {
+        var j = jlidInput ? jlidInput.value.trim() : '';
+        var t = newTeacherSelect ? newTeacherSelect.value.trim() : '';
+        var m = document.getElementById('migrationIntelModal');
+        if (!j || !t || !m) { showToast('info', 'Upskilling check', 'Enter the learner (JLID) and choose the new teacher first.'); return; }
+        if (!forceRefresh && window._mipLoadedKey === j + '|' + t) { m.classList.add('active'); return; }
+        triggerMigrationIntelligence();
+      };
 
       if (newTeacherSelect) newTeacherSelect.addEventListener('change', triggerMigrationIntelligence);
       if (jlidInput)        jlidInput.addEventListener('change',        triggerMigrationIntelligence);
@@ -10931,6 +10968,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.70': [
+      "**Parent onboarding email polished**: real values on the app preview card, no blank or duplicated rows (Zoom/practice links, sessions, dates, teacher), better dark-mode colours.",
+    ],
+    'V10.69': [
+      "**Slot finder ignores 'Out of Operation Hours'**: that company-wide marker no longer hides a teacher who opened the slot as Availability hours.",
+      "**Migration parent email is clean again**: no broken icons (��), links are clickable, paragraphs are spaced properly.",
+      "**JetLearn App for parents**: the onboarding email has a new 'Run your child's classes from your phone' section and the User Guide PDF attached; onboarding WhatsApp now sends a third message (template jetlearn_app_onboarding_guide) about the app.",
+    ],
+    'V10.68': [
+      "**Stop a migration, and reopen the upskilling check**: the Migration form has an Upskilling button (and an Upskilling & history link by New Teacher) that brings the teacher history / upskilling dialog back after you close it. While a migration is running its card has a Stop button, and closing that card asks to stop it. Stopping happens before the next step (emails, WhatsApp, HubSpot, certificate); anything already sent stays done, and the form is kept.",
+    ],
+    'V10.67': [
+      "**Every app email is sent the same way**: reports, password resets, escalations, Parent Will Buy and kit alerts, TP alerts, audit mails and the tracked emails now all go through one sender, so they all use hello@jet-learn.com (when the mailbox allows it) and reply to hello@. Before, these used a method that ignored the sender.",
+    ],
+    'V10.66': [
+      "**Emails can now go out as hello@jet-learn.com**: app emails (kit, teacher, parent, onboarding and the rest sent through the tracked-email path) used a mail method that ignored the sender, so they always left from the account that deployed the app. They now use hello@jet-learn.com whenever it is a verified 'Send mail as' alias on that mailbox, always carry hello@ as the reply address, and fall back to the deploying account if the alias is missing. Run checkEmailSender() in the Apps Script editor to see which one applies.",
+    ],
     'V10.65': [
       "**Only active TP managers in the picker**: the sign-in 'View as a TP manager' list and the View as drop-down now show just the people marked Team = TP and Status = Active in the team sheet. Inactive managers and manager names that only appear on old teachers are no longer listed.",
     ],

@@ -1859,7 +1859,7 @@ function checkKitAddressNudges() {
 
       if (stage === 'email_sent' && daysSince >= thresholds.call) {
         try {
-          MailApp.sendEmail({
+          sendAppMail({
             to: 'hello@jet-learn.com',
             subject: 'Action needed: call parent — ' + (learnerName || jlid) + ' kit address',
             htmlBody:
@@ -2380,7 +2380,7 @@ function _sendKitEscalationEmail(d) {
       '<p>A task has been created in HubSpot on this learner\'s deal.</p>' +
       '<p>— JetLearn Operations Platform</p>';
 
-    MailApp.sendEmail({ to: to, cc: ccStr, subject: subject, htmlBody: body,
+    sendAppMail({ to: to, cc: ccStr, subject: subject, htmlBody: body,
       name: CONFIG.EMAIL.FROM_NAME || 'JetLearn Ops', from: CONFIG.EMAIL.FROM });
     Logger.log('[KitTracking] Escalation email → ' + to + ' CC: ' + ccStr);
   } catch(e) {

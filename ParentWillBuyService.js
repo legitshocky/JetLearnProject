@@ -387,7 +387,7 @@ function _sendPWBEscalationEmail(rowData, reason, isUrgent) {
       ? '⚠️ URGENT [' + (rowData.daysLeft || '?') + 'd to course] Kit Not Confirmed — ' + rowData.learnerName + ' (' + rowData.jlid + ')'
       : '[Action Required] Kit Not Purchased — ' + rowData.learnerName + ' (' + rowData.jlid + ')';
 
-    MailApp.sendEmail({
+    sendAppMail({
       to:       rowData.clsManagerEmail || CONFIG.EMAIL.MAIN_MANAGER,
       cc:       ccStr,
       subject:  subject,
@@ -1160,7 +1160,7 @@ function handleParentWillBuyReply(waId, buttonText, isFreeText) {
             }
           } catch(e2) {}
         }
-        MailApp.sendEmail({
+        sendAppMail({
           to:       ftClsEmail,
           subject:  '💬 Parent Replied (Free Text) — ' + ftName + ' (' + ftJlid + ')',
           htmlBody: '<p>A parent sent a free-text WhatsApp reply to a <strong>Parent Will Buy Kit</strong> follow-up.</p>' +

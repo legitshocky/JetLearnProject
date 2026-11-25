@@ -236,6 +236,7 @@ function sendParentOnboardingWithInvoice(formData, attachmentsBase64) {
     }
 
     // --- 4. SEND TRACKED EMAIL TO PARENT ---
+    try { allAttachments.push(getAppGuidePdfBlob()); } catch (ge) { Logger.log('[Onboarding] app guide attach: ' + ge.message); }
     const parentSubject = `Welcome to JetLearn - Enrollment Details for ${formData.learnerName}`;
     const parentHtmlBody = getParentOnboardingEmailHTML(formData);
     
@@ -314,6 +315,63 @@ function sendParentOnboardingWithInvoice(formData, attachmentsBase64) {
   }
 }
 
+// Who the app's emails come from. The web app runs as the person who deployed it, so every email leaves THEIR mailbox. Only GmailApp can
+// send "as" another address, and only if that address is a verified "Send mail as" alias of that mailbox. This returns { from, replyTo } when
+// CONFIG.EMAIL.FROM (hello@jet-learn.com) is usable, and just { replyTo } when it is not (the email then goes from the deploying account).
+function _emailSenderOptions() {
+  var want = String(CONFIG.EMAIL.FROM || '').trim();
+  var out = { replyTo: want };
+  if (!want) return {};
+  var cache = null, key = 'EMAIL_ALIAS_OK_' + want.toLowerCase(), hit = null;
+  try { cache = CacheService.getScriptCache(); hit = cache.get(key); } catch (e) {}
+  var ok;
+  if (hit !== null && hit !== undefined) ok = hit === '1';
+  else {
+    ok = false;
+    try {
+      var me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+      var aliases = (GmailApp.getAliases() || []).map(function(a) { return String(a).toLowerCase(); });
+      ok = me === want.toLowerCase() || aliases.indexOf(want.toLowerCase()) > -1;
+    } catch (e2) { Logger.log('[email sender] alias check failed: ' + e2.message); }
+    try { if (cache) cache.put(key, ok ? '1' : '0', 21600); } catch (e3) {}
+  }
+  if (ok) out.from = want;
+  return out;
+}
+
+// Run from the Apps Script editor: says who the app's emails really come from and whether hello@ can be used. Sends nothing.
+function checkEmailSender() {
+  try { CacheService.getScriptCache().remove('EMAIL_ALIAS_OK_' + String(CONFIG.EMAIL.FROM || '').toLowerCase()); } catch (e) {}
+  var me = '', aliases = [];
+  try { me = Session.getEffectiveUser().getEmail(); } catch (e) {}
+  try { aliases = GmailApp.getAliases() || []; } catch (e) {}
+  var o = _emailSenderOptions();
+  var msg = 'The app runs as ' + me + '. Verified "send as" aliases on that mailbox: ' + (aliases.length ? aliases.join(', ') : 'none') + '. '
+    + (o.from ? 'Emails are sent FROM ' + o.from + '.' : 'Emails go FROM ' + me + ' because ' + CONFIG.EMAIL.FROM + ' is not a verified alias there (replies are still directed to ' + CONFIG.EMAIL.FROM + ').');
+  Logger.log('[checkEmailSender] ' + msg);
+  return { runsAs: me, aliases: aliases, from: o.from || me, usingAlias: !!o.from, message: msg };
+}
+
+// One way for the whole app to send an email, so every message behaves the same: from hello@jet-learn.com when that address is allowed on the
+// sending mailbox (falls back to the mailbox the app runs as), reply-to hello@. Takes the same object MailApp.sendEmail took
+// ({ to, cc, bcc, subject, htmlBody | body, name, replyTo, attachments, inlineImages }); a "from" in it is ignored on purpose.
+function sendAppMail(msg) {
+  msg = msg || {};
+  var so = _emailSenderOptions();
+  var opts = { name: msg.name || CONFIG.EMAIL.FROM_NAME };
+  if (msg.htmlBody) opts.htmlBody = msg.htmlBody;
+  if (msg.cc) opts.cc = msg.cc;
+  if (msg.bcc) opts.bcc = msg.bcc;
+  if (msg.attachments) opts.attachments = msg.attachments;
+  if (msg.inlineImages) opts.inlineImages = msg.inlineImages;
+  if (msg.noReply) opts.noReply = true;
+  var replyTo = msg.replyTo || so.replyTo;
+  if (replyTo) opts.replyTo = replyTo;
+  if (so.from) opts.from = so.from;
+  var plain = msg.body || (msg.htmlBody ? 'This email is best viewed in an HTML-capable mail client.' : '');
+  GmailApp.sendEmail(msg.to, msg.subject || '', plain, opts);
+}
+
 function sendTrackedEmail(payload) {
   const { to, cc, subject, htmlBody, jlid, attachments } = payload;
   const trackingId = Utilities.getUuid();
@@ -328,17 +386,13 @@ function sendTrackedEmail(payload) {
     const trackingPixelImg = `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none;"/>`;
     const finalHtmlBody = htmlBody.replace('</body>', `${trackingPixelImg}</body>`);
 
-    const mailOptions = {
-      to: to,
-      subject: subject,
-      htmlBody: finalHtmlBody,
-      name: CONFIG.EMAIL.FROM_NAME,
-      from: CONFIG.EMAIL.FROM
-    };
+    // GmailApp (not MailApp): MailApp ignores "from", so these always left the deploying person's own address. With GmailApp the
+    // email goes from hello@jet-learn.com whenever that is a verified alias, and from the deploying account otherwise.
+    const mailOptions = { to: to, subject: subject, htmlBody: finalHtmlBody, name: CONFIG.EMAIL.FROM_NAME };
     if (cc) mailOptions.cc = cc;
     if (attachments) mailOptions.attachments = attachments;
 
-    MailApp.sendEmail(mailOptions);
+    sendAppMail(mailOptions);
 
     logEmail({
       trackingId: trackingId,
@@ -420,6 +474,27 @@ function sendOnboardingEmail(data, attachments = []) {
 }
 
 
+// ── Stopping a migration that is running ─────────────────────────────────────────────────────────────────────────
+// The browser can't abort a running server call, so "Stop" sets a flag (cancelMigrationRun) and sendMigrationEmail looks at it before every
+// step that touches the outside world (emails, WhatsApp, HubSpot, certificate). Steps that already ran stay done; nothing after the flag is sent.
+function cancelMigrationRun(runId) {
+  try {
+    runId = String(runId || '').trim();
+    if (!runId) return { success: false, message: 'No run id.' };
+    CacheService.getScriptCache().put('MIG_CANCEL_' + runId, '1', 1800);
+    Logger.log('[Migration] stop requested for run ' + runId);
+    return { success: true };
+  } catch (e) { return { success: false, message: e.message }; }
+}
+
+function _migStopIfCancelled(data, nextStep) {
+  var id = data && data._runId ? String(data._runId) : '';
+  if (!id) return;
+  var hit = null;
+  try { hit = CacheService.getScriptCache().get('MIG_CANCEL_' + id); } catch (e) {}
+  if (hit) { var err = new Error('MIGRATION_CANCELLED'); err.nextStep = nextStep; throw err; }
+}
+
 function sendMigrationEmail(data, attachments = []) {
   const requiredFields = ['jlid', 'newTeacher', 'course', 'reasonOfMigration'];
   const validationError = validateRequiredFields(data, requiredFields);
@@ -435,6 +510,7 @@ function sendMigrationEmail(data, attachments = []) {
   let timeline = [];
 
   try {
+    _migStopIfCancelled(data, 'the practice document');
     // ==========================================
     // 0. TRANSFER PRACTICE DOC ACCESS TO NEW TEACHER
     // ==========================================
@@ -459,6 +535,7 @@ function sendMigrationEmail(data, attachments = []) {
       });
     }
 
+    _migStopIfCancelled(data, 'the teacher emails');
     // ==========================================
     // 1. SEND EMAILS (TEACHERS)
     // ==========================================
@@ -583,6 +660,7 @@ function sendMigrationEmail(data, attachments = []) {
           }
         }
         
+        _migStopIfCancelled(data, 'the old teacher email');
         // --- B. OLD TEACHER (Moved Here to ensure it runs) ---
         if (oldTeacherInfo && isValidEmail(oldTeacherInfo.email)) {
            try {
@@ -619,6 +697,7 @@ function sendMigrationEmail(data, attachments = []) {
        Utilities.sleep(2000); 
     }
 
+    _migStopIfCancelled(data, 'the parent WhatsApp');
     // ==========================================
     // 2. WATI WHATSAPP
     // ==========================================
@@ -715,6 +794,7 @@ function sendMigrationEmail(data, attachments = []) {
         _timelineAdd(timeline, 'parent_whatsapp', 'Parent WhatsApp Skipped', 'skipped', new Date().getTime(), 'Checkbox unchecked', { 'Reason': 'Checkbox unchecked' });
     }
 
+    _migStopIfCancelled(data, 'the parent email');
     // ==========================================
     // 2b. ADDITIONAL EMAIL TO PARENT (tick) — useful while WhatsApp is down
     // ==========================================
@@ -746,6 +826,7 @@ function sendMigrationEmail(data, attachments = []) {
         finalStatus = 'Partial Success';
     }
 
+    _migStopIfCancelled(data, 'the upskilling note');
     // ── Write upskill note to HubSpot ticket ──────────────────────────────────
     try {
       checkAndWriteUpskillNote(data.jlid, data.newTeacher, data.confirmedFutureCourses || [], data.course || '', data.reasonOfMigration || '', data._ticketId || '');
@@ -753,6 +834,7 @@ function sendMigrationEmail(data, attachments = []) {
       Logger.log('[sendMigrationEmail] Upskill note failed: ' + upErr.message);
     }
 
+    _migStopIfCancelled(data, 'the HubSpot deal update');
     // ── Update deal properties: current_teacher, previous_teachers, migration_request_count ──
     // Attrition note is written inside updateMigrationDealProperties reusing the same dealId fetch.
     var _ATTRITION_REASONS = ['attrition', 'teacher on leave', 'maternity', 'higher studies', 'leave'];
@@ -787,6 +869,7 @@ function sendMigrationEmail(data, attachments = []) {
       notes.push('Deal props update error: ' + dpErr.message);
     }
 
+    _migStopIfCancelled(data, 'the certificate');
     // ── Send course completion certificate to parent ───────────────────────────
     if (data.sendCertificate && data.course) {
       var certificateStarted = new Date().getTime();
@@ -872,10 +955,19 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
   } catch (error) {
+    if (error && error.message === 'MIGRATION_CANCELLED') {
+      var doneSteps = (timeline || []).filter(function(t) { return t && t.status === 'success'; }).map(function(t) { return t.title || t.label || t.id; }).filter(Boolean);
+      finalStatus = 'Cancelled';
+      notes.push('Stopped by the user before ' + (error.nextStep || 'the next step') + (doneSteps.length ? '. Already done: ' + doneSteps.join(', ') : '. Nothing had been sent yet'));
+      Logger.log('[Migration] stopped by the user before ' + (error.nextStep || '?'));
+      return { success: false, cancelled: true, timeline: timeline,
+        message: 'Migration stopped before ' + (error.nextStep || 'the next step') + '.' + (doneSteps.length ? ' Already done: ' + doneSteps.join(', ') + '.' : ' Nothing had been sent yet.') };
+    }
     Logger.log(`Error in Migration Process: ${error.message}`);
     notes.push(`Critical Error: ${error.message}`);
     return { success: false, message: `Failed: ${error.message}`, timeline: timeline };
   } finally {
+    try { if (data && data._runId) CacheService.getScriptCache().remove('MIG_CANCEL_' + data._runId); } catch (ce) {}
     // Include performedBy (actual username) so Impact Score is attributed correctly
     const intervenedParts = Array.isArray(data.migrationIntervenedBy)
         ? data.migrationIntervenedBy
@@ -1146,6 +1238,25 @@ function sendMigrationParentFallbackEmail(jlid, migrationContext, performedBy, e
 // ctx.messageText  = filled WATI template body (preferred — exact content)
 // ctx.*            = structured fields used only when messageText is null
 // ─────────────────────────────────────────────────────────────────────────────
+// WhatsApp template text -> clean email HTML. WATI sometimes hands emoji back as U+FFFD, which showed up as "������" in the parent email:
+// those are dropped (the known section lines get their icon back), links become real links, *bold* / _italic_ work, and blank lines become paragraphs.
+function _waTextToHtml(text) {
+  var t = String(text || '').replace(/\r\n?/g, '\n');
+  t = t.replace(/[\u200B-\u200D\uFEFF]/g, '');
+  t = t.replace(/^[\uFFFD ]*(Class Schedule)/gim, '\uD83D\uDCC5 $1')
+       .replace(/^[\uFFFD ]*(Join Zoom Meeting)/gim, '\uD83D\uDD17 $1')
+       .replace(/^[\uFFFD ]*(Meeting Link)/gim, '\uD83D\uDD17 $1');
+  t = t.replace(/\uFFFD+/g, '').replace(/[ \t]+\n/g, '\n');
+  t = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  t = t.replace(/(https?:\/\/[^\s<]+?)([.,;:!?)]*)(?=\s|$)/g, '<a href="$1" style="color:#4f46e5;font-weight:600;word-break:break-all;">$1</a>$2');
+  t = t.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<strong>$2</strong>')
+       .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+  return t.split(/\n{2,}/).map(function(p) {
+    p = p.trim();
+    return p ? '<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">' + p.replace(/\n/g, '<br/>') + '</p>' : '';
+  }).join('');
+}
+
 function getMigrationParentFallbackEmailHTML(ctx) {
   var learner    = ctx.learnerName || 'Learner';
   var classLink  = ctx.classLink  || '';
@@ -1192,11 +1303,7 @@ function getMigrationParentFallbackEmailHTML(ctx) {
 
   // ── PRIMARY PATH: exact WATI template body ───────────────────────────────
   if (ctx.messageText) {
-    var bodyHtml = ctx.messageText
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/\*(.*?)\*/g, '<strong>$1</strong>')
-      .replace(/_(.*?)_/g, '<em>$1</em>')
-      .replace(/📅/g, '📅').replace(/\n/g, '<br/>');
+    var bodyHtml = _waTextToHtml(ctx.messageText);
 
     return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -1208,7 +1315,7 @@ function getMigrationParentFallbackEmailHTML(ctx) {
   ${_header}
   <tr>
     <td style="padding:32px 32px 8px;">
-      <p style="margin:0;font-size:15px;color:#374151;line-height:1.8;">${bodyHtml}</p>
+      ${bodyHtml}
     </td>
   </tr>
   ${_ctaBtn}
@@ -1656,9 +1763,61 @@ function getOldTeacherEmailHTML(data, comments) {
   return template.evaluate().getContent();
 }
 
-function getParentOnboardingEmailHTML(data) { 
+// Tidy values for the parent onboarding email so no row is ever blank, "undefined" or a dead link.
+function _poEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function _poLongDate(v) {
+  if (!v) return '';
+  var d = null, str = String(v).trim();
+  var m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  else if ((m = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/))) d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  else if (v instanceof Date) d = new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()));
+  else { var t = new Date(str); if (!isNaN(t.getTime())) d = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())); }
+  if (!d || isNaN(d.getTime())) return str;
+  var MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+}
+function _parentOnboardingView(data) {
+  data = data || {};
+  var n = Number(String(data.sessions == null ? '' : data.sessions).replace(/[^\d.]/g, ''));
+  var sessionsText = (n > 0) ? (Math.round(n) + ' classes')
+    : (data.sessions && !/^(undefined|null|nan|0)$/i.test(String(data.sessions).trim()) ? String(data.sessions) : 'As per your plan');
+  var age = String(data.age == null ? '' : data.age).trim();
+  var ageText = /^\d+(\.\d+)?$/.test(age) ? (age + ' years') : age;
+  var slots = String(data.classTimings || '').split(/;|\n/).map(function(x) { return x.trim(); }).filter(Boolean);
+  var timingsHtml = slots.length ? slots.map(_poEsc).join('<br>') : 'To be scheduled';
+  var zoom = String(data.zoomLink || '').trim();
+  var prac = String(data.practiceDocumentLink || '').trim();
+  return {
+    teacher: String(data.teacherName || '').trim() || 'To be confirmed',
+    course: String(data.course || '').trim() || 'As per your plan',
+    sessionsText: sessionsText,
+    ageText: ageText,
+    startDate: _poLongDate(data.startDate || data.startingDate) || 'To be confirmed',
+    endDate: _poLongDate(data.endDate),
+    timingsHtml: timingsHtml,
+    firstSlot: slots.length ? slots[0] : 'Your first class',
+    progressText: (n > 0) ? ('0 of ' + Math.round(n) + ' classes completed. Your journey starts here') : 'Your journey starts here',
+    zoomLink: /^https?:\/\//i.test(zoom) ? zoom : '',
+    practiceLink: /^https?:\/\//i.test(prac) ? prac : '',
+    zoomCellHtml: /^https?:\/\//i.test(zoom)
+      ? '<a href="' + _poEsc(zoom) + '" style="color: #f7d317; text-decoration: none; font-weight: 600;" class="dark-mode-yellow-link">Join Class</a>'
+      : '<span style="color: #666666;" class="dark-mode-light-text">Shared before your first class</span>',
+    practiceCellHtml: /^https?:\/\//i.test(prac)
+      ? '<a href="' + _poEsc(prac) + '" style="color: #f7d317; text-decoration: none; font-weight: 600;" class="dark-mode-yellow-link">Download</a>'
+      : '<span style="color: #666666;" class="dark-mode-light-text">Shared by your teacher</span>',
+    joinBtnHtml: /^https?:\/\//i.test(zoom)
+      ? '<a href="' + _poEsc(zoom) + '" style="display: block; padding: 11px 0; font-size: 14px; font-weight: 800; color: #000000; text-decoration: none;">Join Class</a>'
+      : '<span style="display: block; padding: 11px 0;">Join Class</span>',
+    invoiceAttached: data.generateAndAttachInvoice === true || data.generateAndAttachInvoice === 'true',
+    jetGuide: String(data.jetGuideName || '').trim() || 'Team'
+  };
+}
+
+function getParentOnboardingEmailHTML(data) {
   const template = HtmlService.createTemplateFromFile('ParentOnboardingTemplate');
-  template.data = data; 
+  template.data = data;
+  template.v = _parentOnboardingView(data);
   return template.evaluate().getContent();
 }
 
@@ -1949,7 +2108,7 @@ function sendGenericEmail(emailType, formData, recipientEmail, attachmentsBase64
 
 function testEmailConfiguration() {
   try {
-    MailApp.sendEmail({
+    sendAppMail({
       to: CONFIG.EMAIL.MAIN_MANAGER,
       subject: 'JetLearn Migration System - Test Email',
       body: 'This is a test email from the JetLearn Migration System. If you received this, email sending is working correctly.',
