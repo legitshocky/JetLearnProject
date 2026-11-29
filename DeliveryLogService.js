@@ -34,15 +34,17 @@ function _dlAddNotSent(deliveries, contacts, opts) {
     var k = _dlDigits(c.number).slice(-10);
     if (!k || seenP[k] || tried.phone[k]) return;
     seenP[k] = true;
+    var exP = (opts.excludedPhones || []).indexOf(k) !== -1;
     deliveries.push({ channel: 'WhatsApp', to: c.number, who: c.label || 'Contact on the deal', status: 'not-sent',
-      reason: opts.whatsappOff ? 'WhatsApp was switched off for this migration' : 'Not selected for this migration' });
+      reason: exP ? 'Skipped: you unticked this contact' : opts.whatsappOff ? 'WhatsApp was switched off for this migration' : 'Not selected for this migration' });
   });
   ((contacts && contacts.emails) || []).forEach(function(e) {
     var k = String(e || '').toLowerCase();
     if (!k || seenE[k] || tried.email[k]) return;
     seenE[k] = true;
+    var exE = (opts.excludedEmails || []).indexOf(k) !== -1;
     deliveries.push({ channel: 'Email', to: e, who: 'Parent / contact on the deal', status: 'not-sent',
-      reason: opts.emailOff ? 'Parent email was switched off for this migration' : 'Not selected for this migration' });
+      reason: exE ? 'Skipped: you unticked this contact' : opts.emailOff ? 'Parent email was switched off for this migration' : 'Not selected for this migration' });
   });
   return deliveries;
 }

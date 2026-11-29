@@ -739,7 +739,7 @@
                   </div>
                   <div id="migContactCheck"></div>
                   <small class="form-text-muted" style="font-size:0.75em;color:var(--text-light);">
-                    Select one or more contacts to receive the WhatsApp message.
+                    Everyone on the deal is ticked. Untick a contact and it is skipped here and by auto migration for this learner; tick it again to bring it back.
                   </small>
                 </div>
                 <!-- Fallback manual override (always visible, optional) -->
@@ -785,6 +785,9 @@
                     </div>
                     <div style="flex:0 0 auto;">
                       <button type="button" class="btn btn-outline" id="bookClassesWithNewTeacherBtn" style="font-size:0.82rem;"><i class="fas fa-calendar-plus"></i> Book Classes with New Teacher</button>
+                    </div>
+                    <div style="flex:0 0 auto;">
+                      <button type="button" class="btn btn-outline" id="cancelOldTeacherClassesBtn" onclick="migCancelOldClasses()" style="font-size:0.82rem;color:#b45309;border-color:#fde68a;" title="See every class of this learner on the calendar and who is on it, then tick what to cancel. Past classes are never touched."><i class="fas fa-calendar-minus"></i> Clean Up Calendar (old teacher)</button>
                     </div>
                     <div style="flex:0 0 auto;">
                       <button type="button" class="btn btn-outline" onclick="openManageBookingsModal((document.getElementById('jlid')||{}).value)" style="font-size:0.82rem;color:#dc2626;border-color:#fecaca;"><i class="fas fa-trash-alt"></i> Manage / Cancel Bookings</button>

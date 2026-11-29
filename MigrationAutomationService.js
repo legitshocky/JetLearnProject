@@ -429,6 +429,14 @@ var MIG_AUTO = (function() {
       addP(deal.parentPhone);
     })();
 
+    // Contacts you unticked in the migration form stay skipped (only those)
+    var excl = { phones: [], emails: [] };
+    try { excl = getContactExclusions(jlid); } catch (xe) { Logger.log('[MIG_AUTO] exclusions failed: ' + xe.message); }
+    var phonesBefore = parentPhones.length;
+    parentPhones = parentPhones.filter(function(n) { return excl.phones.indexOf(String(n).replace(/\D/g, '').slice(-10)) === -1; });
+    parentEmails = parentEmails.filter(function(e) { return excl.emails.indexOf(String(e).trim().toLowerCase()) === -1; });
+    var allPhonesSkipped = phonesBefore > 0 && parentPhones.length === 0;
+
     var sched = _resolveSessions(deal, _evStart, _evTz);
 
     // How often does each class repeat? Read it from what people wrote on the ticket / deal (weekly unless clearly said otherwise).
@@ -506,7 +514,8 @@ var MIG_AUTO = (function() {
       parentName:             deal.parentName || '',
       parentEmail:            deal.parentEmail || '',
       sendEmailToTeacher:     true,
-      sendWhatsappToParent:   true,
+      sendWhatsappToParent:   !allPhonesSkipped,
+      noPhoneFallback:        true,
       sendEmailToParentAlso:  parentEmails.length > 0,   // the parent is emailed too (same content as the WhatsApp)
       parentEmailTargets:     parentEmails,
       // the fields the manual form sends, so the teacher email and notes are identical
@@ -798,6 +807,9 @@ var MIG_AUTO = (function() {
         return;
       }
 
+      // 5b. The old teacher's FUTURE classes for this learner (never a past one), only after the new classes are safely booked
+      data._oldClasses = cancelOldTeacherFutureClasses(data.jlid, data.oldTeacher, data.newTeacher, { maxClasses: 200, learner: data.learner, performedBy: 'MigrationAutomation' });
+
       // 6. Course-change: deal moves to the new course
       _updateCctcFutureCourse(data, ticket);
 
@@ -813,6 +825,7 @@ var MIG_AUTO = (function() {
         '✅ Migration auto-executed by MigrationAutomation.\n' + booking.note +
         '\nSlot status: ' + fin.slotStatus + ' | Intervened by: ' + fin.intervenedBy +
         (data._freqNote ? '\n📅 ' + data._freqNote : '') +
+        '\n' + _otcNote(data._oldClasses) +
         '\n' + _formatDeliveryNote(result.deliveries, result.practiceDoc) +
         (data._aiSummary ? '\n🤖 Pre-run check: OK — ' + data._aiSummary : ''));
     } catch(e) {
@@ -1025,6 +1038,10 @@ var MIG_AUTO = (function() {
 
     _updateCctcFutureCourse(data, ticket);
 
+    _progBegin('Cancelling the old teacher\'s future classes');
+    data._oldClasses = cancelOldTeacherFutureClasses(data.jlid, data.oldTeacher, data.newTeacher, { maxClasses: 200, learner: data.learner, performedBy: 'MigrationAutomation' });
+    _progEnd('Cancelling the old teacher\'s future classes', !!data._oldClasses.success, data._oldClasses.message);
+
     _progBegin('Moving the HubSpot ticket to Completed');
     var fin = _completeTicket(ticket);
     _progEnd('Moving the HubSpot ticket to Completed', !!fin.ok, fin.ok ? '' : fin.error);
@@ -1046,11 +1063,12 @@ var MIG_AUTO = (function() {
       'Slot Status: ' + fin.slotStatus,
       'Intervened By: ' + fin.intervenedBy,
       data._freqNote || '',
+      _otcNote(data._oldClasses),
       _formatDeliveryNote(result.deliveries, result.practiceDoc)
     ].filter(Boolean).join('\n'));
     timeline.push({ key: 'ticket_complete', label: 'HubSpot ticket moved to Completed.', status: 'success', durationMs: 0 });
 
-    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline, deliveries: result.deliveries || [], practiceDoc: result.practiceDoc || null };
+    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline, deliveries: result.deliveries || [], practiceDoc: result.practiceDoc || null, oldTeacherClasses: data._oldClasses || null };
   }
 
   // ── "Ready to migrate" list for the Learner Migration screen ────────────────

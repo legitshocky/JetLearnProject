@@ -515,7 +515,9 @@ function sendMigrationEmail(data, attachments = []) {
   var _finishDeliveries = function() {
     try {
       var contacts = getWatiContactsForJlid(data.jlid);
-      _dlAddNotSent(deliveries, contacts, { whatsappOff: !data.sendWhatsappToParent, emailOff: !data.sendEmailToParentAlso });
+      var _ex = { phones: [], emails: [] };
+      try { _ex = getContactExclusions(data.jlid); } catch (xe) { Logger.log('[Migration] exclusions lookup failed: ' + xe.message); }
+      _dlAddNotSent(deliveries, contacts, { whatsappOff: !data.sendWhatsappToParent, emailOff: !data.sendEmailToParentAlso, excludedPhones: _ex.phones, excludedEmails: _ex.emails });
     } catch (fe) { Logger.log('[Migration] delivery contact list failed: ' + fe.message); }
     _logDeliveries(data, _runId, deliveries, data.performedBy === 'MigrationAutomation' ? 'Auto' : 'Manual');
     var bad = deliveries.filter(function(d) { return d.status !== 'sent'; });
@@ -768,6 +770,8 @@ function sendMigrationEmail(data, attachments = []) {
           targetPhones = data.watiPhoneTargets.filter(Boolean);
         } else if (data.manualPhone) {
           targetPhones = [data.manualPhone];
+        } else if (data.noPhoneFallback) {
+          throw new Error("No WhatsApp number to send to.");
         } else {
           // Auto-fetch best number
           const phone = hsData.parentContact;
@@ -1088,12 +1092,17 @@ function getWatiContactsForJlid(jlid) {
     if (parentEmail) emailSet[parentEmail.toLowerCase()] = parentEmail.trim();
     var emails = Object.keys(emailSet).map(function(k) { return emailSet[k]; });
 
+    var _ex2 = getContactExclusions(jlid);
+    contacts.forEach(function(c) { c.excluded = _ex2.phones.indexOf(String(c.number).replace(/\D/g, '').slice(-10)) !== -1; });
+    var _exEmails = emails.filter(function(e) { return _ex2.emails.indexOf(String(e).trim().toLowerCase()) !== -1; });
+
     return {
       success: true,
       contacts: contacts,
       best: phoneData.best || '',
       parentEmail: parentEmail,
-      emails: emails
+      emails: emails,
+      excludedEmails: _exEmails
     };
   } catch(e) {
     Logger.log('[getWatiContactsForJlid] Error: ' + e.message);

@@ -1054,7 +1054,7 @@ function _migContactRow(kind, value) {
   var row = document.createElement('label');
   var isPhone = kind === 'phone';
   row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.45);cursor:pointer;';
-  row.innerHTML = '<input type="checkbox" name="' + (isPhone ? 'watiContactTarget' : 'emailContactTarget') + '" value="' + escapeHtml(value) + '" checked style="accent-color:#6366f1;width:15px;height:15px;">'
+  row.innerHTML = '<input type="checkbox" name="' + (isPhone ? 'watiContactTarget' : 'emailContactTarget') + '" value="' + escapeHtml(value) + '" checked data-added="1" style="accent-color:#6366f1;width:15px;height:15px;">'
     + '<i class="fas ' + (isPhone ? 'fa-mobile-alt' : 'fa-envelope') + '" style="color:#d97706;margin-right:5px;"><\/i>'
     + '<span style="font-size:0.88rem;color:var(--text-primary);">' + escapeHtml(value) + '<\/span>'
     + '<span style="font-size:0.75rem;color:#d97706;margin-left:auto;">Added by you<\/span>';
@@ -1178,6 +1178,11 @@ window.showDeliveryReport = function(r) {
     pdHtml = '<div style="margin-top:14px;padding:9px 12px;border-radius:8px;font-size:0.82rem;background:' + (pdOk ? '#f0fdf4' : r.practiceDoc.status === 'skipped' ? '#f8fafc' : '#fef2f2') + ';color:' + (pdOk ? '#166534' : r.practiceDoc.status === 'skipped' ? '#475569' : '#991b1b') + ';">'
       + '<strong>Practice document:<\/strong> ' + (pdOk ? 'access updated and checked' : r.practiceDoc.status === 'skipped' ? 'not updated' : 'NOT updated') + ' \u2014 ' + escapeHtml(r.practiceDoc.detail || '') + '<\/div>';
   }
+  var otc = r.oldTeacherClasses;
+  if (otc) {
+    var otcOk = otc.success;
+    pdHtml += '<div style="margin-top:10px;padding:9px 12px;border-radius:8px;font-size:0.82rem;background:' + (otcOk ? '#f0fdf4' : '#fef2f2') + ';color:' + (otcOk ? '#166534' : '#991b1b') + ';"><strong>Old teacher\u2019s future classes:<\/strong> ' + escapeHtml(otc.message || '') + ((otc.guestsToCheck && otc.guestsToCheck.length) ? '<div style="margin-top:4px;color:#92400e;">\u26A0 Check these guests on the remaining classes: ' + escapeHtml(otc.guestsToCheck.join(', ')) + '<\/div>' : '') + '<\/div>';
+  }
   var head = !rows.length ? 'No delivery information yet.' : bad.length ? '\u26A0 ' + bad.length + ' of ' + rows.length + ' did NOT get the message' : '\u2705 All ' + rows.length + ' recipients got the message';
   var modal = document.createElement('div');
   modal.id = 'deliveryReportModal';
@@ -1200,6 +1205,123 @@ window.migOpenDeliveryReport = function() {
     .withSuccessHandler(function(r) { hideLoading(); if (r && r.success) showDeliveryReport(r); else showToast('error', 'Delivery report', (r && r.message) || 'Could not load it.'); })
     .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Delivery report', (e && e.message) || String(e)); })
     .getDeliveryReport(j.trim());
+};
+
+// ── Contacts you untick stay skipped (also by auto migration) ───────────────────────────────────────────────────────────────
+document.addEventListener('change', function(e) {
+  var t = e.target;
+  if (!e.isTrusted || !t || (t.name !== 'watiContactTarget' && t.name !== 'emailContactTarget') || t.dataset.added) return;
+  var j = ((document.getElementById('jlid') || {}).value || '').trim();
+  if (!j) return;
+  var isPhone = t.name === 'watiContactTarget';
+  google.script.run
+    .withSuccessHandler(function(r) {
+      if (r && r.success) showToast('info', t.checked ? 'Will be messaged again' : 'Skipped from now on', t.checked ? t.value + ' is back in the list.' : t.value + ' will be skipped here and by auto migration for this learner. Tick it to undo.', 5000);
+      else { showToast('error', 'Not saved', (r && r.message) || 'The skip choice was not saved.'); }
+    })
+    .withFailureHandler(function() { showToast('error', 'Not saved', 'The skip choice was not saved.'); })
+    .setContactExcluded(j, isPhone ? 'phone' : 'email', t.value, !t.checked, (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : '');
+});
+
+// ── Clean up the learner's calendar: see every class + who is on it, tick what goes ────────────────────────────────────────
+function _otcModal(html) {
+  var old = document.getElementById('otcModal'); if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'otcModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  m.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:14px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">' + html + '<\/div>';
+  m.addEventListener('click', function(e) { if (e.target === m || (e.target.getAttribute && e.target.getAttribute('data-otc-close'))) m.remove(); });
+  document.body.appendChild(m);
+  return m;
+}
+function _otcUser() { return (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : ''; }
+function _otcCloseBtn() { return '<button type="button" data-otc-close="1" class="btn btn-outline btn-sm">Close<\/button>'; }
+
+function _otcRenderResult(res) {
+  var list = function(title, arr, fn) { return arr && arr.length ? '<div style="margin-top:10px;font-weight:700;font-size:0.82rem;">' + title + '<\/div>' + arr.map(fn).join('') : ''; };
+  _otcModal('<div style="font-size:1.05rem;font-weight:800;">' + (res && res.success ? '\u2705 Done' : '\u26A0 Not fully done') + '<\/div>'
+    + '<div style="margin-top:6px;font-size:0.86rem;color:' + (res && res.success ? '#166534' : '#991b1b') + ';font-weight:700;">' + escapeHtml((res && res.message) || '') + '<\/div>'
+    + list('Cancelled', res && res.cancelled, function(i) { return '<div style="font-size:0.8rem;padding:4px 0;border-bottom:1px solid #e5e7eb;">' + escapeHtml(i.title) + ' \u00B7 ' + i.futureCount + ' class(es) \u00B7 ' + escapeHtml(i.first) + ' \u2192 ' + escapeHtml(i.last) + '<\/div>'; })
+    + list('Guests removed from future classes', res && res.guestsRemoved, function(g) { return '<div style="font-size:0.8rem;padding:4px 0;border-bottom:1px solid #e5e7eb;">' + escapeHtml(g.emails.join(', ')) + ' \u00B7 ' + escapeHtml(g.title) + ' (' + g.occurrences + ')<\/div>'; })
+    + list('Not changed', res && res.skipped, function(t) { return '<div style="font-size:0.8rem;color:#b45309;padding:3px 0;">' + escapeHtml(t) + '<\/div>'; })
+    + list('Problems', res && res.errors, function(t) { return '<div style="font-size:0.8rem;color:#991b1b;padding:3px 0;">' + escapeHtml(t) + '<\/div>'; })
+    + '<div style="display:flex;justify-content:flex-end;margin-top:14px;">' + _otcCloseBtn() + '<\/div>');
+}
+
+function _otcRenderReview(r, ctx) {
+  var roleChip = function(a) {
+    var map = { 'new teacher': ['#dcfce7', '#166534'], organizer: ['#e0e7ff', '#3730a3'], creator: ['#e0e7ff', '#3730a3'], parent: ['#fef3c7', '#92400e'], 'calendar owner': ['#e2e8f0', '#334155'] };
+    var c = map[a.role]; return c ? '<span style="background:' + c[0] + ';color:' + c[1] + ';font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;">' + a.role + '<\/span>' : '';
+  };
+  var cards = (r.events || []).map(function(ev, i) {
+    var guests = ev.attendees.length ? ev.attendees.map(function(a, j) {
+      return '<label style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:0.8rem;' + (a.protectedGuest ? 'opacity:0.75;' : 'cursor:pointer;') + '">'
+        + '<input type="checkbox" class="otc-guest" data-ev="' + i + '" value="' + escapeHtml(a.email) + '"' + (a.protectedGuest ? ' disabled' : '') + '>'
+        + '<span style="word-break:break-all;">' + escapeHtml(a.email) + '<\/span>' + roleChip(a) + '<\/label>';
+    }).join('') : '<div style="font-size:0.78rem;color:#64748b;">No guests on this class.<\/div>';
+    return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;margin-top:10px;">'
+      + '<div style="font-weight:700;font-size:0.84rem;word-break:break-word;">' + escapeHtml(ev.title) + '<\/div>'
+      + '<div style="font-size:0.76rem;color:#64748b;">' + escapeHtml(ev.calendar) + ' \u00B7 ' + ev.futureCount + ' class(es) from now on \u00B7 ' + escapeHtml(ev.desc.first) + (ev.desc.last !== ev.desc.first ? ' \u2192 ' + escapeHtml(ev.desc.last) : '') + '<\/div>'
+      + (ev.hasNewTeacher
+        ? '<div style="margin-top:6px;font-size:0.78rem;color:#166534;font-weight:700;">\u2713 ' + escapeHtml(r.newTeacher) + '\u2019s class \u2014 kept. You can remove old guests below.<\/div>'
+        : '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:0.82rem;font-weight:700;color:#b45309;cursor:pointer;"><input type="checkbox" class="otc-cancel" data-ev="' + i + '"' + (ev.defaultCancel ? ' checked' : '') + '> Cancel this class (' + escapeHtml(ev.desc.action.toLowerCase()) + ')<\/label>')
+      + '<div class="otc-guestbox" data-ev="' + i + '" style="margin-top:6px;"><div style="font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:2px;">Tick any guest to remove from the future classes:<\/div>' + guests + '<\/div><\/div>';
+  }).join('');
+  var m = _otcModal('<div style="display:flex;align-items:center;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Clean up the calendar \u00B7 ' + escapeHtml(r.jlid) + '<\/div><button type="button" data-otc-close="1" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
+    + '<div style="margin-top:6px;font-size:0.84rem;font-weight:700;color:' + (r.events.length ? '#0f172a' : '#92400e') + ';">' + escapeHtml(r.message || '') + '<\/div>'
+    + '<div style="margin-top:4px;font-size:0.76rem;color:#64748b;">This is read from the calendar itself, so it works for a teacher who has left. Only classes that have not started are changed. Past classes, today\u2019s classes that already started, ' + escapeHtml(r.newTeacher) + '\u2019s classes, the organizer and the parents are never touched.<\/div>'
+    + '<div style="display:flex;gap:6px;margin-top:10px;"><input id="otcExtraCal" class="form-control" placeholder="Old teacher\u2019s own calendar (email), if they have one" value="' + escapeHtml(ctx.extra || '') + '" style="flex:1;"><button type="button" id="otcReload" class="btn btn-outline btn-sm">Load<\/button><\/div>'
+    + (r.errors && r.errors.length ? '<div style="margin-top:8px;font-size:0.78rem;color:#991b1b;">' + r.errors.map(escapeHtml).join('<br>') + '<\/div>' : '')
+    + cards
+    + '<div id="otcSummary" style="margin-top:14px;font-size:0.82rem;font-weight:700;"><\/div>'
+    + '<div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;">' + _otcCloseBtn() + '<button type="button" id="otcApply" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;">Apply changes<\/button><\/div>');
+
+  var collect = function() {
+    var sel = { cancel: [], removeGuests: [], extraCalendarId: (document.getElementById('otcExtraCal') || {}).value || '' };
+    var cancelCount = 0, guestCount = 0;
+    m.querySelectorAll('.otc-cancel').forEach(function(c) { if (c.checked) { sel.cancel.push(r.events[+c.dataset.ev].key); cancelCount += r.events[+c.dataset.ev].futureCount; } });
+    r.events.forEach(function(ev, i) {
+      var cancelled = sel.cancel.indexOf(ev.key) !== -1;
+      var box = m.querySelector('.otc-guestbox[data-ev="' + i + '"]');
+      if (box) box.style.display = cancelled ? 'none' : '';
+      if (cancelled) return;
+      var emails = [];
+      m.querySelectorAll('.otc-guest[data-ev="' + i + '"]').forEach(function(g) { if (g.checked && !g.disabled) emails.push(g.value); });
+      if (emails.length) { sel.removeGuests.push({ key: ev.key, emails: emails }); guestCount += emails.length; }
+    });
+    var s = document.getElementById('otcSummary');
+    if (s) s.textContent = (cancelCount || guestCount) ? 'Will cancel ' + cancelCount + ' future class(es)' + (guestCount ? ' and remove ' + guestCount + ' guest(s) from future classes' : '') + '.' : 'Nothing selected yet.';
+    var ap = document.getElementById('otcApply'); if (ap) ap.disabled = !(cancelCount || guestCount);
+    return sel;
+  };
+  m.addEventListener('change', collect);
+  collect();
+  document.getElementById('otcReload').addEventListener('click', function() { migCancelOldClasses(document.getElementById('otcExtraCal').value); });
+  document.getElementById('otcApply').addEventListener('click', function() {
+    var sel = collect();
+    var ap = this; ap.disabled = true; ap.textContent = 'Applying\u2026';
+    google.script.run
+      .withSuccessHandler(_otcRenderResult)
+      .withFailureHandler(function(e) { _otcRenderResult({ success: false, message: (e && e.message) || String(e), errors: [], skipped: [] }); })
+      .applyLearnerCalendarCleanup(ctx.j, ctx.n, ctx.o, sel, _otcUser(), (document.getElementById('learner') || {}).value || '');
+  });
+}
+
+window.migCancelOldClasses = function(extraCal) {
+  var j = ((document.getElementById('jlid') || {}).value || '').trim();
+  var o = (document.getElementById('oldTeacher') || {}).value || '', n = (document.getElementById('newTeacher') || {}).value || '';
+  var extra = typeof extraCal === 'string' ? extraCal.trim() : '';
+  if (!j) { showToast('error', 'Learner', 'Load a learner (JLID) first.'); return; }
+  if (!n) { showToast('error', 'New teacher', 'Select the new teacher first, so their classes are protected.'); return; }
+  showLoading('Reading the learner\u2019s calendar\u2026');
+  google.script.run
+    .withSuccessHandler(function(r) {
+      hideLoading();
+      if (!r || !r.success) { showToast('error', 'Calendar', (r && r.message) || 'Could not read the calendar.'); return; }
+      _otcRenderReview(r, { j: j, n: n, o: o, extra: extra });
+    })
+    .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Calendar', (e && e.message) || String(e)); })
+    .reviewLearnerCalendar(j, n, o, extra);
 };
 
 function _updateSessionGroupCET(sessionGroup, prefix) {
@@ -2899,12 +3021,12 @@ function submitMigrationForm(e) {
             row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;'
               + 'background:' + (isBest ? 'rgba(37,211,102,0.07)' : 'rgba(255,255,255,0.04)') + ';'
               + 'border:1px solid ' + (isBest ? 'rgba(37,211,102,0.25)' : 'rgba(255,255,255,0.1)') + ';cursor:pointer;';
-            row.innerHTML = '<input type="checkbox" name="watiContactTarget" value="' + c.number + '" checked'
+            row.innerHTML = '<input type="checkbox" name="watiContactTarget" value="' + c.number + '"' + (c.excluded ? '' : ' checked')
               + ' style="accent-color:#6366f1;width:15px;height:15px;">'
               + typeIcon
               + '<span style="font-size:0.88rem;color:var(--text-primary);font-weight:' + (isBest ? '600' : '400') + ';">'
               + c.number + '<\/span>'
-              + '<span style="font-size:0.75rem;color:var(--text-light);margin-left:auto;">' + c.label + (isBest ? ' · <span style="color:#25d366">Best<\/span>' : '') + '<\/span>';
+              + '<span style="font-size:0.75rem;color:var(--text-light);margin-left:auto;">' + c.label + (isBest ? ' · <span style="color:#25d366">Best<\/span>' : '') + (c.excluded ? ' · <span style="color:#d97706">Skipped (you unticked it)<\/span>' : '') + '<\/span>';
             listEl.appendChild(row);
           });
           pickerGroup.style.display = 'block';
@@ -2921,12 +3043,12 @@ function submitMigrationForm(e) {
               row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;'
                 + 'background:' + (isBest ? 'rgba(99,102,241,0.07)' : 'rgba(255,255,255,0.04)') + ';'
                 + 'border:1px solid ' + (isBest ? 'rgba(99,102,241,0.25)' : 'rgba(255,255,255,0.1)') + ';cursor:pointer;';
-              row.innerHTML = '<input type="checkbox" name="emailContactTarget" value="' + email + '" checked'
+              row.innerHTML = '<input type="checkbox" name="emailContactTarget" value="' + email + '"' + ((res.excludedEmails || []).indexOf(email) !== -1 ? '' : ' checked')
                 + ' style="accent-color:#6366f1;width:15px;height:15px;">'
                 + '<i class="fas fa-envelope" style="color:#6366f1;margin-right:5px;"><\/i>'
                 + '<span style="font-size:0.88rem;color:var(--text-primary);font-weight:' + (isBest ? '600' : '400') + ';">'
                 + email + '<\/span>'
-                + (isBest ? '<span style="font-size:0.75rem;color:#6366f1;margin-left:auto;">Primary<\/span>' : '');
+                + (((res.excludedEmails || []).indexOf(email) !== -1) ? '<span style="font-size:0.75rem;color:#d97706;margin-left:auto;">Skipped (you unticked it)<\/span>' : (isBest ? '<span style="font-size:0.75rem;color:#6366f1;margin-left:auto;">Primary<\/span>' : ''));
               emailListEl.appendChild(row);
             });
             if ((res.emails || []).length) {
@@ -11194,6 +11316,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.74': [
+      "**Clean up the learner’s calendar**: read from the calendar itself, so it works for a teacher who has left and is no longer in the sheet. The new Clean Up Calendar button shows every class of the learner from now on and who is on it: tick the old teacher’s classes to cancel and any old guest (an old employee) to remove from the future classes. Auto migration does the obvious case itself (a class titled with a teacher code that is not the new teacher’s) after booking the new classes and lists any other guests for you to check. Only classes that have not started are ever changed; the new teacher, organizer and parents are protected; and it checks afterwards that nothing is left behind and no past class went missing.",
+      "**Contacts you untick stay skipped**: untick a number or email in the migration form and it is remembered for that learner. The next manual migration shows it unticked and auto migration never messages it. Tick it again to bring it back. Only contacts you unticked are skipped.",
+    ],
     'V10.73': [
       "**Practice Doc tab on Operations**: enter a learner ID and it finds the practice document (the link on the HubSpot deal, or a document with that ID in the practice-doc folder) or creates it, saves the link on the deal, and shows who has access with a Fix access button.",
       "**Delivery report for every migration**: after a manual or auto migration you see every WhatsApp number and email on the deal and whether it got the message (Sent, FAILED with the reason, or Not sent and why). The same list goes on the HubSpot ticket (auto) and into a new Delivery Log sheet, and the Delivery report button on the form shows the last run for any learner.",

@@ -1,6 +1,11 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-09] — Cancel old teacher's future classes, remembered contact skips (V10.74)
+- `OldTeacherClassService.js` (new): works from the CALENDAR, not the teacher sheet. `reviewLearnerCalendar(jlid, newTeacher, oldTeacher, extraCalendarId)` lists this learner's future events with guests and roles; `applyLearnerCalendarCleanup(...)` cancels ticked classes and removes ticked guests, re-validating everything server-side (new teacher's classes can't be cancelled; new teacher, organizer, creator, parents can't be removed). `cancelOldTeacherFutureClasses` (auto migration, after booking) handles the obvious case: exact `(<JLID>)` + a teacher code in the title that is not the new teacher's, and reports other guests to check. Only classes starting strictly after now; a series with past classes gets `UNTIL`, guest edits are per future occurrence; `sendUpdates: none`; verifies nothing is left and the last 90 days of past classes still exist; limits 200 / 300.
+- `ContactExclusionService.js` (new, sheet "Contact Exclusions"): unticked contacts are remembered per learner; `getWatiContactsForJlid` returns `excluded` / `excludedEmails`; auto migration filters them (`noPhoneFallback` stops `sendMigrationEmail` falling back to the deal's best number); the delivery report says "Skipped: you unticked this contact".
+
+---
 ## [2026-12-08] — Delivery report, verified practice-doc update, Practice Doc tab (V10.73)
 - `PracticeDocFinder.js` (new): `practiceDocFindOrCreate(jlid, {createIfMissing, shareWithParent})`, `practiceDocFixAccess(jlid)`, `_pdInspect`. Operations page: new "Practice Doc" tab (`Index.html`, `pdFindOrCreate` / `pdFixAccess` in `JavaScript.html`).
 - `DeliveryLogService.js` (new): `_dlAddNotSent`, `_formatDeliveryNote`, `_logDeliveries` (sheet "Delivery Log" in the audit spreadsheet), `getDeliveryReport(jlid)` (latest run, or all problems of the last 7 days).
