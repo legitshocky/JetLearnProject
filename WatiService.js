@@ -96,7 +96,7 @@ function getWatiParameters(templateName, migrationData, hubspotData) {
     let weekdayStr = "TBD";
   let timeStr = "TBD";
   if (migrationData.classSessions && migrationData.classSessions.length > 0) {
-    weekdayStr = migrationData.classSessions.map(s => s.day + (typeof _everyLabel === 'function' && _everyLabel(s.every) ? ' (' + _everyLabel(s.every) + ')' : '')).join(' & ');
+    weekdayStr = migrationData.classSessions.map(s => s.day + (typeof _everyLabel === 'function' && _everyLabel(s.every, s.repeat) ? ' (' + _everyLabel(s.every, s.repeat) + ')' : '')).join(' & ');
     const parentTimezone = migrationData.manualTimezone || hubspotData.timezone || "Europe/London";    
     timeStr = migrationData.classSessions.map(s => {
       var t = String(s.time || '').split(';')[0].trim();

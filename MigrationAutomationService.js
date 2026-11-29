@@ -697,7 +697,12 @@ var MIG_AUTO = (function() {
   function _bookClasses(data) {
     try {
       var remainingRes = getRemainingClassesForJlid(data.jlid);
-      var numEvents = (remainingRes && remainingRes.classesLeft > 0) ? remainingRes.classesLeft : 12;
+      var plan = null;
+      var numEvents = 12;
+      if (remainingRes && remainingRes.classesLeft > 0) {
+        plan = _classPlan(remainingRes, data.reasonOfMigration, data.newTeacher);   // pending + 2 for attrition
+        numEvents = plan.toBook;
+      }
       var iana = data.classBookingIana || data.manualTimezone || data.timezone || 'Europe/London';
       var today = new Date();
       var pad = function(n) { return ('0' + n).slice(-2); };
@@ -722,7 +727,7 @@ var MIG_AUTO = (function() {
       if (bk && bk.success !== false) {
         var count = bk.occurrences || numEvents;
         var sessionText = data.classSessions.map(function(s) { return s.day + ' ' + s.time; }).join(', ');
-        var note = '📅 ' + count + ' classes booked with ' + data.newTeacher + ' (' + sessionText + ', ' + iana + ').';
+        var note = (plan ? plan.lines.join('\n') + '\n' : '') + '📅 ' + count + ' classes booked with ' + data.newTeacher + ' (' + sessionText + ', ' + iana + ').';
         reserved.forEach(function(r) {
           var label = (r.teacherName || 'teacher') + (r.sessions ? ' (' + r.sessions + ')' : '');
           try {
@@ -734,7 +739,7 @@ var MIG_AUTO = (function() {
             note += '\n⚠ Could not remove the reserved slot with ' + label + ' (' + ce.message + ') - remove it in Manage Bookings.';
           }
         });
-        return { ok: true, count: count, note: note };
+        return { ok: true, count: count, note: note, plan: plan };
       }
       return { ok: false, error: (bk && bk.message) || 'Unknown booking error' };
     } catch(e) {
@@ -1068,7 +1073,7 @@ var MIG_AUTO = (function() {
     ].filter(Boolean).join('\n'));
     timeline.push({ key: 'ticket_complete', label: 'HubSpot ticket moved to Completed.', status: 'success', durationMs: 0 });
 
-    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline, deliveries: result.deliveries || [], practiceDoc: result.practiceDoc || null, oldTeacherClasses: data._oldClasses || null };
+    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline, deliveries: result.deliveries || [], practiceDoc: result.practiceDoc || null, oldTeacherClasses: data._oldClasses || null, classPlan: booking.plan || null };
   }
 
   // ── "Ready to migrate" list for the Learner Migration screen ────────────────

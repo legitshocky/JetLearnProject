@@ -179,6 +179,20 @@ function _otcDescribe(item, label) {
 
 function _otcStrip(n) { return String(n || '').replace(/^TJL\d+\s*-\s*/i, '').trim(); }
 
+// On another person's calendar an event organized elsewhere is only an INVITATION copy of the class (the real class lives on the class
+// schedule calendar). We cannot edit it there, and we do not need to: cancelling the real class removes the copy by itself.
+function _otcIsCopy(it, t) { return !t.master && !!it.organizerEmail && it.organizerEmail !== String(t.calId).toLowerCase(); }
+
+function _otcFriendlyError(e, label) {
+  var m = String((e && e.message) || e);
+  if (/forbidden|\b403\b|insufficient|not have (the )?permission/i.test(m)) {
+    var who = '';
+    try { who = Session.getEffectiveUser().getEmail(); } catch (x) {}
+    return label + ': the app is not allowed to change this calendar' + (who ? ' (it runs as ' + who + ')' : '') + '. Ask the calendar\u2019s owner to share it with that account with "Make changes to events", or delete the class there by hand.';
+  }
+  return label + ': ' + m;
+}
+
 function _otcContext(jlid, oldTeacher, newTeacher) {
   var out = { jlid: String(jlid || '').trim(), oldTeacher: _otcStrip(oldTeacher), newTeacher: _otcStrip(newTeacher), oldInfo: {}, newInfo: {} };
   try { if (out.oldTeacher) out.oldInfo = _lookupTeacherCalendarInfo(out.oldTeacher) || {}; } catch (e) {}
@@ -215,7 +229,7 @@ function cancelOldTeacherFutureClasses(jlid, oldTeacher, newTeacher, opts) {
     if (!ctx.newEmail && !ctx.newId) { out.message = 'The new teacher (' + ctx.newTeacher + ') has no email or teacher code in the teacher sheet, so their classes cannot be told apart from the old teacher’s. Use the calendar review instead.'; return out; }
     if (ctx.oldTeacher && ctx.oldTeacher.toLowerCase() === ctx.newTeacher.toLowerCase()) { out.success = true; out.skipped = true; out.message = 'The old and new teacher are the same person, so nothing was cancelled.'; return out; }
 
-    var targets = [{ label: 'Class schedule calendar', calId: CONFIG.CLASS_SCHEDULE_CALENDAR_ID, match: function(ev) { return _otcMatchMaster(ev, ctx); }, all: function(ev) { return _otcMatchLearner(ev, ctx); } }];
+    var targets = [{ label: 'Class schedule calendar', calId: CONFIG.CLASS_SCHEDULE_CALENDAR_ID, master: true, match: function(ev) { return _otcMatchMaster(ev, ctx); }, all: function(ev) { return _otcMatchLearner(ev, ctx); } }];
     if (ctx.oldInfo.calendarId && ctx.oldInfo.calendarId !== CONFIG.CLASS_SCHEDULE_CALENDAR_ID) {
       targets.push({ label: "Old teacher's own calendar", calId: ctx.oldInfo.calendarId, match: function(ev) { return _otcMatchOwn(ev, ctx); }, all: function(ev) { return _otcMatchLearner(ev, ctx); } });
     }
@@ -224,6 +238,9 @@ function cancelOldTeacherFutureClasses(jlid, oldTeacher, newTeacher, opts) {
     targets.forEach(function(t) {
       try {
         var items = _otcCollect(t.calId, out.jlid, nowMs, t.match);
+        var copies = items.filter(function(i) { return _otcIsCopy(i, t); });
+        items = items.filter(function(i) { return !_otcIsCopy(i, t); });
+        out.copiesSeen = (out.copiesSeen || 0) + copies.length;
         plans.push({ t: t, items: items, past: opts.dryRun ? null : _otcPastIds(t.calId, out.jlid, nowMs, t.match) });
         items.forEach(function(it) { out.items.push(_otcDescribe(it, t.label)); out.totalFuture += it.futureCount; });
       } catch (ce) { out.errors.push(t.label + ': could not read the calendar (' + ce.message + ')'); }
@@ -246,7 +263,7 @@ function cancelOldTeacherFutureClasses(jlid, oldTeacher, newTeacher, opts) {
     plans.forEach(function(p) {
       p.items.forEach(function(it) {
         try { _otcApply(it, nowMs); out.removed += it.futureCount; }
-        catch (ae) { out.errors.push(p.t.label + ' "' + it.title + '": ' + ae.message); }
+        catch (ae) { out.errors.push(_otcFriendlyError(ae, p.t.label + ' "' + it.title + '"')); }
       });
     });
     _otcVerify(plans, out, nowMs);
@@ -270,12 +287,12 @@ function cancelOldTeacherFutureClasses(jlid, oldTeacher, newTeacher, opts) {
 // Shared check: no collected item is left in the future (leftovers are removed one by one, still strictly future), and no past class went missing.
 function _otcVerify(plans, out, nowMs) {
   plans.forEach(function(p) {
-    var left = _otcCollect(p.t.calId, out.jlid, nowMs, p.t.match);
+    var left = _otcCollect(p.t.calId, out.jlid, nowMs, p.t.match).filter(function(it) { return !_otcIsCopy(it, p.t); });
     left.forEach(function(it) {
       var ids = it.kind === 'series' ? it.futureIds : [it.eventId];
       ids.forEach(function(id) { try { Calendar.Events.remove(p.t.calId, id, { sendUpdates: 'none' }); } catch (re) { /* checked below */ } });
     });
-    _otcCollect(p.t.calId, out.jlid, nowMs, p.t.match).forEach(function(it) { out.remaining += it.futureCount; });
+    _otcCollect(p.t.calId, out.jlid, nowMs, p.t.match).forEach(function(it) { if (_otcIsCopy(it, p.t)) out.pendingCopies = (out.pendingCopies || 0) + it.futureCount; else out.remaining += it.futureCount; });
     var pastNow = _otcPastIds(p.t.calId, out.jlid, nowMs, p.t.match);
     Object.keys(p.past || {}).forEach(function(id) { if (!pastNow[id]) out.pastIntact = false; });
   });
@@ -307,8 +324,8 @@ function reviewLearnerCalendar(jlid, newTeacher, oldTeacher, extraCalendarId) {
           var hasNew = _otcHasNew({ summary: it.summaryRaw, attendees: it.rawAttendees }, ctx);
           out.events.push({
             key: t.calId + '|' + it.eventId, calendarId: t.calId, calendar: t.label, title: it.title, kind: it.kind, futureCount: it.futureCount,
-            desc: _otcDescribe(it, t.label), hasNewTeacher: hasNew,
-            defaultCancel: !hasNew && t.auto({ summary: it.summaryRaw, attendees: it.rawAttendees }),
+            desc: _otcDescribe(it, t.label), hasNewTeacher: hasNew, isCopy: _otcIsCopy(it, t), organizer: it.organizerEmail,
+            defaultCancel: !_otcIsCopy(it, t) && !hasNew && t.auto({ summary: it.summaryRaw, attendees: it.rawAttendees }),
             attendees: it.attendees.map(function(a) {
               var role = a.email === ctx.newEmail ? 'new teacher' : (a.organizer || a.email === it.organizerEmail) ? 'organizer' : a.email === it.creatorEmail ? 'creator' : parents.indexOf(a.email) !== -1 ? 'parent' : a.email === t.calId.toLowerCase() ? 'calendar owner' : 'other';
               return { email: a.email, role: role, status: a.responseStatus, protectedGuest: role !== 'other' };
@@ -340,10 +357,11 @@ function applyLearnerCalendarCleanup(jlid, newTeacher, oldTeacher, selection, pe
     var parents = []; try { parents = ((getWatiContactsForJlid(out.jlid) || {}).emails || []).map(function(e) { return String(e).toLowerCase(); }); } catch (pe) {}
 
     var targets = _otcReviewTargets(ctx, selection.extraCalendarId);
-    var byKey = {}, plans = [];
+    var byKey = {}, plans = [], copyKeys = {}, copyItems = [];
+    out.copies = []; out.pendingCopies = 0;
     targets.forEach(function(t) {
       var items = _otcCollect(t.calId, out.jlid, nowMs, t.all);
-      items.forEach(function(it) { it.__t = t; byKey[t.calId + '|' + it.eventId] = it; });
+      items.forEach(function(it) { it.__t = t; it.__copy = _otcIsCopy(it, t); byKey[t.calId + '|' + it.eventId] = it; });
       plans.push({ t: { label: t.label, calId: t.calId, match: t.all }, items: items, past: _otcPastIds(t.calId, out.jlid, nowMs, t.all) });
     });
 
@@ -354,13 +372,15 @@ function applyLearnerCalendarCleanup(jlid, newTeacher, oldTeacher, selection, pe
       var it = byKey[k];
       if (!it) { out.skipped.push('A selected class is no longer on the calendar (' + k + ')'); return; }
       if (_otcHasNew({ summary: it.summaryRaw, attendees: it.rawAttendees }, ctx)) { out.skipped.push('"' + it.title + '" belongs to the new teacher, so it was not cancelled'); return; }
+      if (it.__copy) { copyKeys[k] = true; copyItems.push(it); return; }
       cancelSet[k] = true; toCancel.push(it);
     });
     var guestOps = [];
     (selection.removeGuests || []).forEach(function(g) {
       var it = byKey[g.key];
       if (!it) { out.skipped.push('A class selected for guest removal is no longer on the calendar'); return; }
-      if (cancelSet[g.key]) return; // the whole class is going anyway
+      if (cancelSet[g.key] || copyKeys[g.key]) return; // the whole class is going anyway
+      if (it.__copy) { out.skipped.push('Guests on "' + it.title + '" were not changed: it is only a copy of a class organized by ' + (it.organizerEmail || 'another calendar')); return; }
       var ok = [];
       (g.emails || []).forEach(function(raw) {
         var e = String(raw || '').toLowerCase().trim();
@@ -373,15 +393,25 @@ function applyLearnerCalendarCleanup(jlid, newTeacher, oldTeacher, selection, pe
 
     var total = 0; toCancel.forEach(function(it) { total += it.futureCount; }); guestOps.forEach(function(g) { total += g.item.futureCount; });
     if (total > 300) { out.message = 'This would change ' + total + ' classes, more than the safe limit of 300. Nothing was changed.'; return out; }
-    if (!toCancel.length && !guestOps.length) { out.success = true; out.message = 'Nothing was selected, so nothing was changed.'; out.nothing = true; return out; }
+    if (!toCancel.length && !guestOps.length) {
+      out.success = true; out.nothing = true;
+      out.message = copyItems.length ? 'Only copies of a class were selected. Cancel the real class on the class schedule calendar instead; the copies go away by themselves.' : 'Nothing was selected, so nothing was changed.';
+      copyItems.forEach(function(it) { out.copies.push({ calendar: it.__t.label, title: it.title, futureCount: it.futureCount, handled: false }); });
+      return out;
+    }
 
     toCancel.forEach(function(it) {
       try { _otcApply(it, nowMs); out.removed += it.futureCount; out.cancelled.push(_otcDescribe(it, it.__t.label)); }
-      catch (ae) { out.errors.push(it.__t.label + ' "' + it.title + '": ' + ae.message); }
+      catch (ae) { out.errors.push(_otcFriendlyError(ae, it.__t.label + ' "' + it.title + '"')); }
+    });
+    copyItems.forEach(function(it) {
+      var covered = out.cancelled.some(function(c) { return c.title === it.title; });
+      out.copies.push({ calendar: it.__t.label, title: it.title, futureCount: it.futureCount, handled: covered });
+      if (!covered) out.skipped.push('"' + it.title + '" on ' + it.__t.label + ' is only a copy of a class organized by ' + (it.organizerEmail || 'another calendar') + ', so it was not changed. Cancel the real class there.');
     });
     guestOps.forEach(function(g) {
       try { var n = _otcRemoveGuests(g.item, g.emails, nowMs); out.guestsRemoved.push({ title: g.item.title, emails: g.emails, occurrences: n }); }
-      catch (ge) { out.errors.push('Guests on "' + g.item.title + '": ' + ge.message); }
+      catch (ge) { out.errors.push(_otcFriendlyError(ge, 'Guests on "' + g.item.title + '"')); }
     });
 
     // verify: cancelled classes gone, removed guests gone from every future class, nothing in the past lost
@@ -389,6 +419,7 @@ function applyLearnerCalendarCleanup(jlid, newTeacher, oldTeacher, selection, pe
       var left = _otcCollect(p.t.calId, out.jlid, nowMs, p.t.match);
       left.forEach(function(it) {
         var key = p.t.calId + '|' + it.eventId;
+        if (copyKeys[key]) { out.pendingCopies += it.futureCount; return; }
         if (cancelSet[key]) {
           out.remaining += it.futureCount;
           return;
@@ -407,6 +438,7 @@ function applyLearnerCalendarCleanup(jlid, newTeacher, oldTeacher, selection, pe
     out.message = out.success
       ? 'Done and checked: ' + out.cancelled.length + ' class series/classes cancelled (' + out.removed + ' future class(es)), guests removed on ' + out.guestsRemoved.length + ' class(es). Nothing left behind, past classes untouched.'
       : 'NOT fully done: ' + (out.errors.length ? out.errors.join('; ') + '. ' : '') + (out.remaining ? out.remaining + ' item(s) still need attention on the calendar. ' : '') + (out.pastIntact ? '' : 'A past class could not be found afterwards - check the calendar now.');
+    if (out.pendingCopies) out.message += ' ' + out.pendingCopies + ' invitation cop' + (out.pendingCopies === 1 ? 'y' : 'ies') + ' on other calendars still show until Google syncs (usually a few minutes); nothing more to do for those.';
     try { logAction('Learner Calendar Cleaned', out.jlid, learner || '', ctx.oldTeacher, ctx.newTeacher, '', out.success ? 'Success' : 'Partial Success',
       out.message + (out.guestsRemoved.length ? ' Guests removed: ' + out.guestsRemoved.map(function(g) { return g.emails.join(', '); }).join('; ') : ''), '', performedBy || ''); } catch (le) {}
     return out;

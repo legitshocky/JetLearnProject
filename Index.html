@@ -1019,6 +1019,8 @@
                     <button type="button" class="mig-btn" onclick="migReviewWa()"><i class="fab fa-whatsapp"></i> Review WA</button>
                     <button type="button" class="mig-btn" onclick="migReopenIntel()" title="Open the teacher history and upskilling check again"><i class="fas fa-graduation-cap"></i> Upskilling</button>
                     <button type="button" class="mig-btn" onclick="migOpenDeliveryReport()" title="Who got the last migration message for this learner"><i class="fas fa-paper-plane"></i> Delivery report</button>
+                    <button type="button" class="mig-btn" onclick="migOpenHubspot('deal')" title="Open this learner's deal in HubSpot"><i class="fab fa-hubspot"></i> Open deal</button>
+                    <button type="button" class="mig-btn" onclick="migOpenHubspot('ticket')" title="Open the migration ticket in HubSpot"><i class="fas fa-ticket-alt"></i> Open ticket</button>
                   </div>
                 </aside>
               </div> <!-- End of formc-shell -->
@@ -1188,6 +1190,7 @@
                         <div style="display: flex; gap: 0.5rem;">
                             <input type="text" id="onboardingParentJlid" class="form-control" placeholder="Enter JLID">
                             <button type="button" class="btn btn-outline btn-sm" id="fetchOnboardingParentDataBtn" title="Fetch all data from HubSpot"><i class="fas fa-cloud-download-alt"></i></button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="openOnboardingDeal()" title="Open this learner's deal in HubSpot"><i class="fab fa-hubspot"></i></button>
                         </div>
                     </div>
                     <div class="form-group"><label for="onboardingParentLearnerName" class="form-label">Learner Name</label><input type="text" id="onboardingParentLearnerName" class="form-control" required></div>

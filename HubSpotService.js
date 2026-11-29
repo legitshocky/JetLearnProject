@@ -416,6 +416,7 @@ function fetchMigrationHybridData(jlid) {
     
     // 2. Reason
     if (ticketResult.reason) finalData.migrationReason = ticketResult.reason;
+    finalData.ticketId = ticketResult.ticketId || '';
 
     // 3. Course (CRITICAL FIX: Ticket course overrides Deal course)
     if (ticketResult.ticketCourse) {

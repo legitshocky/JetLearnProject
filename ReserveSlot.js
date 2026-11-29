@@ -268,7 +268,7 @@ function _getClassBookingLogSheet() {
 function _logBooking(jlid, learnerName, teacherName, courseName, booked, numEvents, startDate, gmtTimezoneLabel, performedBy, classLink, title, masterEventIds, teacherEventIds) {
   try {
     var sheet = _getClassBookingLogSheet();
-    var sessionStr = booked.map(function(b) { return b.day + ' ' + b.time + (b.count ? ' (x' + b.count + ')' : '') + (_everyLabel(b.every) ? ' ' + _everyLabel(b.every) : ''); }).join(', ');
+    var sessionStr = booked.map(function(b) { return b.day + ' ' + b.time + (b.count ? ' (x' + b.count + ')' : '') + (_everyLabel(b.every, b.repeat) ? ' ' + _everyLabel(b.every, b.repeat) : ''); }).join(', ');
     sheet.appendRow([
       new Date(),
       jlid || '',
@@ -291,22 +291,88 @@ function _logBooking(jlid, learnerName, teacherName, courseName, booked, numEven
   }
 }
 
-// How often a booked class repeats. every: 'weekly' (default) | '2w' (every 2 weeks) | '4w' (every 4 weeks) | 'monthly' (same weekday of the
-// month, like Google Calendar's "Monthly on the 2nd Tuesday"). occDate = the first class date (UTC midnight), count = total occurrences.
-function _recurrenceRule(every, count, occDate) {
+// How often a booked class repeats.
+//   every: 'weekly' (default) | '2w' | '4w' | 'monthly' | 'custom'
+//   repeat (only for 'custom', same idea as Google Calendar's "Custom recurrence"):
+//     { interval: 1-99, unit: 'day'|'week'|'month'|'year', byDays: ['MO','WE'] (week), monthly: 'day'|'nth' (month),
+//       end: { type: 'never'|'count'|'until', count: n, until: 'YYYY-MM-DD' } }
+//   occDate = the first class date (UTC midnight), count = total occurrences from the booking split ('never' uses it).
+var _REC_DOW = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+// Attrition (the teacher left / is on leave): the learner is given 2 extra classes on top of what is left.
+var ATTRITION_EXTRA_CLASSES = 2;
+function _isAttritionReason(reason) {
+  var r = String(reason || '').toLowerCase();
+  return ['attrition', 'teacher on leave', 'maternity', 'higher studies'].some(function(k) { return r.indexOf(k) !== -1; });
+}
+// remaining = the result of getRemainingClassesForJlid ({ classesLeft, classesDone }). Returns what to book and the lines to show.
+//   "40 classes used out of 48 / 8 classes pending / 2 classes added for attrition of teacher / 10 classes booked with <teacher>"
+function _classPlan(remaining, reason, teacher) {
+  var left = Math.max(0, Math.round(Number(remaining && remaining.classesLeft) || 0));
+  var done = Math.max(0, Math.round(Number(remaining && remaining.classesDone) || 0));
+  var extra = _isAttritionReason(reason) ? ATTRITION_EXTRA_CLASSES : 0;
+  var toBook = left + extra;
+  var lines = [done + ' classes used out of ' + (done + left), left + ' classes pending'];
+  if (extra) lines.push(extra + ' classes added for attrition of teacher');
+  lines.push(toBook + ' classes booked' + (teacher ? ' with ' + teacher : ''));
+  return { used: done, total: done + left, pending: left, extra: extra, toBook: toBook, lines: lines };
+}
+
+function _customRRule(rp, count, occDate) {
+  var freq = { day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY', year: 'YEARLY' }[String(rp.unit || 'week').toLowerCase()] || 'WEEKLY';
+  var parts = ['FREQ=' + freq];
+  var iv = Math.max(1, Math.min(99, parseInt(rp.interval, 10) || 1));
+  if (iv > 1) parts.push('INTERVAL=' + iv);
+  var dow = occDate ? _REC_DOW[occDate.getUTCDay()] : '';
+  if (freq === 'WEEKLY') {
+    var days = (rp.byDays || []).map(function(d) { return String(d).toUpperCase(); }).filter(function(d) { return _REC_DOW.indexOf(d) !== -1; });
+    if (dow && days.indexOf(dow) === -1) days.push(dow); // the class day itself is always part of it
+    days = _REC_DOW.filter(function(d) { return days.indexOf(d) !== -1; });
+    var order = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+    days.sort(function(a, b) { return order.indexOf(a) - order.indexOf(b); });
+    if (days.length) parts.push('BYDAY=' + days.join(','));
+  } else if (freq === 'MONTHLY' && occDate) {
+    if (rp.monthly === 'day') parts.push('BYMONTHDAY=' + occDate.getUTCDate());
+    else { var nth = Math.ceil(occDate.getUTCDate() / 7); parts.push('BYDAY=' + (nth >= 5 ? '-1' : String(nth)) + dow); }
+  }
+  var end = rp.end || {};
+  if (end.type === 'until' && /^\d{4}-\d{2}-\d{2}$/.test(String(end.until || ''))) parts.push('UNTIL=' + String(end.until).replace(/-/g, '') + 'T235959Z');
+  else if (end.type === 'count' && parseInt(end.count, 10) > 0) parts.push('COUNT=' + Math.min(500, parseInt(end.count, 10)));
+  else parts.push('COUNT=' + Math.max(1, parseInt(count, 10) || 1));
+  return 'RRULE:' + parts.join(';');
+}
+
+function _recurrenceRule(every, count, occDate, repeat) {
   var n = Math.max(1, parseInt(count, 10) || 1);
   var e = String(every || 'weekly').toLowerCase();
+  if (e === 'custom' && repeat) return _customRRule(repeat, count, occDate);
   if (e === '2w' || e === 'biweekly') return 'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=' + n;
   if (e === '4w') return 'RRULE:FREQ=WEEKLY;INTERVAL=4;COUNT=' + n;
   if (e === 'monthly' && occDate) {
     var nth = Math.ceil(occDate.getUTCDate() / 7);
-    var dow = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][occDate.getUTCDay()];
+    var dow = _REC_DOW[occDate.getUTCDay()];
     return 'RRULE:FREQ=MONTHLY;BYDAY=' + (nth >= 5 ? '-1' : String(nth)) + dow + ';COUNT=' + n;
   }
   return 'RRULE:FREQ=WEEKLY;COUNT=' + n;
 }
-function _everyLabel(every) {
+
+// "every 2 weeks on Mon, Wed, ends after 12" — for messages and logs
+function _repeatText(rp) {
+  if (!rp) return '';
+  var unit = String(rp.unit || 'week'), iv = Math.max(1, parseInt(rp.interval, 10) || 1);
+  var names = { MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Sat', SU: 'Sun' };
+  var t = iv === 1 ? 'every ' + unit : 'every ' + iv + ' ' + unit + 's';
+  if (unit === 'week' && (rp.byDays || []).length > 1) t += ' on ' + rp.byDays.map(function(d) { return names[String(d).toUpperCase()] || d; }).join(', ');
+  if (unit === 'month') t += rp.monthly === 'day' ? ' (same date)' : ' (same weekday)';
+  var end = rp.end || {};
+  if (end.type === 'count' && end.count) t += ', ends after ' + end.count;
+  else if (end.type === 'until' && end.until) t += ', ends ' + end.until;
+  return t;
+}
+
+function _everyLabel(every, repeat) {
   var e = String(every || 'weekly').toLowerCase();
+  if (e === 'custom') return _repeatText(repeat);
   return e === '2w' ? 'every 2 weeks' : e === '4w' ? 'every 4 weeks' : e === 'monthly' ? 'monthly' : '';
 }
 
@@ -371,6 +437,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
       if (dayIdx === undefined || !t) return;
 
       var sessCount = perSessionCounts[sessIdx] || 0;
+      if (String(sess.every || '').toLowerCase() === 'custom' && sess.repeat && sess.repeat.end && sess.repeat.end.type === 'count' && parseInt(sess.repeat.end.count, 10) > 0) sessCount = parseInt(sess.repeat.end.count, 10);
       if (sessCount <= 0) return;
 
       var diff = (dayIdx - startBase.getUTCDay() + 7) % 7;
@@ -390,7 +457,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
         summary: title,
         start:   { dateTime: startLocal, timeZone: iana },
         end:     { dateTime: endLocal,   timeZone: iana },
-        recurrence: [_recurrenceRule(sess.every, sessCount, occDate)],
+        recurrence: [_recurrenceRule(sess.every, sessCount, occDate, sess.repeat)],
         attendees: attendees,
         guestsCanSeeOtherGuests: false,
         guestsCanInviteOthers: false,
@@ -454,7 +521,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
             summary: title,
             start:   { dateTime: startLocal, timeZone: iana },
             end:     { dateTime: endLocal,   timeZone: iana },
-            recurrence: [_recurrenceRule(sess.every, sessCount, occDate)],
+            recurrence: [_recurrenceRule(sess.every, sessCount, occDate, sess.repeat)],
             sendUpdates: 'none'
           };
           if (descParts.length) teacherBody.description = descParts.join('\n\n');
@@ -469,7 +536,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
       }
 
       actualTotal += sessCount;
-      booked.push({ day: sess.day, time: sess.time, start: startLocal, end: endLocal, timezone: iana, count: sessCount, every: sess.every || 'weekly' });
+      booked.push({ day: sess.day, time: sess.time, start: startLocal, end: endLocal, timezone: iana, count: sessCount, every: sess.every || 'weekly', repeat: sess.repeat || null });
     });
 
     if (!booked.length) return { success: false, message: 'No valid sessions could be parsed.' };

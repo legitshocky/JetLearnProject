@@ -1,6 +1,15 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-11] — Calendar copies, Google-style custom repeat, attrition +2 classes, open deal/ticket (V10.76)
+- `ReserveSlot.js`: `_customRRule` (interval, unit day/week/month/year, weekdays, monthly date/weekday, ends never/until/count), `_recurrenceRule(every,count,occDate,repeat)`, `_repeatText`, `_isAttritionReason`, `_classPlan` (pending + `ATTRITION_EXTRA_CLASSES`=2 with the four summary lines). `MigrationAutomationService.js` `_bookClasses` books `_classPlan(...).toBook` and puts the lines on the ticket note / result (`classPlan`). `JavaScript.html`: Custom recurrence dialog (`openRepeatModal`), `_migRenderClassPlan` (never overwrites a hand-typed number), `migOpenHubspot` / `openOnboardingDeal`; `HubSpotService.js` hybrid fetch returns `ticketId`.
+- `OldTeacherClassService.js`: `_otcIsCopy` (event on a non-master calendar whose organizer is another calendar) -> never edited, reported under `copies` / `pendingCopies`, shown in the review as not tickable; `_otcFriendlyError` turns Forbidden/403 into a plain explanation (names the account the app runs as). Same handling in the auto path.
+
+---
+## [2026-12-10] — Chat-link check made accurate (V10.75)
+- `ContactCheckService.js`: `_ccWatiLookup` (contact by number -> contact list filtered by number -> messages), `_ccLinkOwner` (WATI v3 contact by id), `_ccCompare(numbers, dealPhone, chatLink, linkPhone)` with levels ok / info / warn / bad; `bad` only when the link's owner is positively known (or every number resolved to another chat). Result carries each lookup's answer (`via`, `linkLookup`) shown under "How WATI answered". Auto migration still holds only on `bad`.
+
+---
 ## [2026-12-09] — Cancel old teacher's future classes, remembered contact skips (V10.74)
 - `OldTeacherClassService.js` (new): works from the CALENDAR, not the teacher sheet. `reviewLearnerCalendar(jlid, newTeacher, oldTeacher, extraCalendarId)` lists this learner's future events with guests and roles; `applyLearnerCalendarCleanup(...)` cancels ticked classes and removes ticked guests, re-validating everything server-side (new teacher's classes can't be cancelled; new teacher, organizer, creator, parents can't be removed). `cancelOldTeacherFutureClasses` (auto migration, after booking) handles the obvious case: exact `(<JLID>)` + a teacher code in the title that is not the new teacher's, and reports other guests to check. Only classes starting strictly after now; a series with past classes gets `UNTIL`, guest edits are per future occurrence; `sendUpdates: none`; verifies nothing is left and the last 90 days of past classes still exist; limits 200 / 300.
 - `ContactExclusionService.js` (new, sheet "Contact Exclusions"): unticked contacts are remembered per learner; `getWatiContactsForJlid` returns `excluded` / `excludedEmails`; auto migration filters them (`noPhoneFallback` stops `sendMigrationEmail` falling back to the deal's best number); the delivery report says "Skipped: you unticked this contact".

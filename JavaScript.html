@@ -968,7 +968,7 @@ function createClassSessionGroup(isInitial, uniquePrefix) {
           + '<div class="form-group" style="margin-bottom:0;"><select id="hour-' + sessionId + '" class="form-control class-hour-select" style="height:42px;" required>' + hourOptions + '<\/select><\/div>'
           + '<div class="form-group" style="margin-bottom:0;"><select id="minute-' + sessionId + '" class="form-control class-minute-select" style="height:42px;" required>' + minuteOptions + '<\/select><\/div>'
           + '<div class="form-group" style="margin-bottom:0;"><select id="meridiem-' + sessionId + '" class="form-control class-meridiem-select" style="height:42px;" required>' + meridiemOptions + '<\/select><\/div>'
-          + ((uniquePrefix === 'migration' || uniquePrefix === 'bookClasses') ? '<div class="form-group" style="margin-bottom:0;"><select class="form-control class-repeat-select" style="height:42px;" title="How often this class repeats"><option value="weekly">Weekly<\/option><option value="2w">Every 2 weeks<\/option><option value="4w">Every 4 weeks<\/option><option value="monthly">Monthly<\/option><\/select><\/div>' : '')
+          + ((uniquePrefix === 'migration' || uniquePrefix === 'bookClasses') ? '<div class="form-group" style="margin-bottom:0;"><select class="form-control class-repeat-select" style="height:42px;" title="How often this class repeats"><option value="weekly">Weekly<\/option><option value="2w">Every 2 weeks<\/option><option value="4w">Every 4 weeks<\/option><option value="monthly">Monthly<\/option><option value="custom">Custom\u2026<\/option><\/select><\/div>' : '')
           + timezoneFieldHtml
           + '<div class="form-group" style="margin-bottom:0;">' + (!isInitial ? '<button type="button" class="btn btn-danger remove-session-btn" style="height:42px; padding:0 10px;"><i class="fas fa-trash"><\/i><\/button>' : '') + '<\/div>'
           + '<\/div>';
@@ -976,6 +976,17 @@ function createClassSessionGroup(isInitial, uniquePrefix) {
       const removeBtn = sessionGroup.querySelector('.remove-session-btn');
       if (removeBtn) {
           removeBtn.addEventListener('click', (e) => { e.target.closest('.class-session-group').remove(); if (typeof _autoStartDate === 'function') { try { _autoStartDate(); } catch (er) {} } });
+      }
+
+      // repeat: the Custom option opens a Google-Calendar-style dialog; the choice is summarised under the row
+      var _repSel = sessionGroup.querySelector('.class-repeat-select');
+      if (_repSel) {
+        _repSel.dataset.prev = 'weekly';
+        _repSel.addEventListener('change', function() { _repeatChanged(_repSel, sessionGroup); });
+        var _repSum = document.createElement('div');
+        _repSum.className = 'class-repeat-summary';
+        _repSum.style.cssText = 'display:none;font-size:0.74rem;color:#2563eb;margin:2px 0 0 2px;';
+        sessionGroup.appendChild(_repSum);
       }
 
       // CET preview element
@@ -1027,6 +1038,7 @@ if (typeof startDateInput !== 'undefined' && startDateInput) {
 // Course-change migrations (CCTC, course change after PRM) are New Assignments; everything else stays Mid-Course, until someone picks by hand.
 window._migTypeManual = false;
 function _syncMigrationType() {
+  try { _migRenderClassPlan(); } catch (e) {}
   if (window._migTypeManual) return;
   var sel = document.getElementById('reasonOfMigration');
   var r = String((sel && sel.value) || '').toLowerCase();
@@ -1093,10 +1105,12 @@ function _migRenderContactCheck(res) {
   if (!res || !res.success) { box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Chat-link check unavailable' + (res && res.message ? ': ' + escapeHtml(res.message) : '') + '<\/div>'; return; }
   var tone = res.level === 'bad' ? { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', ic: 'fa-exclamation-circle', t: 'Chat link does not match' }
     : res.level === 'warn' ? { bg: '#fffbeb', bd: '#fde68a', fg: '#92400e', ic: 'fa-exclamation-triangle', t: 'Check the chat link' }
+    : res.level === 'info' ? { bg: '#eff6ff', bd: '#bfdbfe', fg: '#1e40af', ic: 'fa-info-circle', t: 'Could not confirm the chat link' }
     : { bg: '#f0fdf4', bd: '#bbf7d0', fg: '#166534', ic: 'fa-check-circle', t: 'Chat link matches' };
-  var ST = { match: ['#16a34a', 'Chat link is this number'], differs: ['#dc2626', 'Different chat from the deal link'], nochat: ['#94a3b8', 'No WATI chat yet'], unknown: ['#94a3b8', 'Could not check'], 'has-chat': ['#64748b', 'Has a chat'] };
+  var ST = { match: ['#16a34a', 'Chat link is this number'], differs: ['#dc2626', 'Different chat from the deal link'], nochat: ['#94a3b8', 'No WATI chat found'], unknown: ['#94a3b8', 'Could not check'], 'has-chat': ['#2563eb', 'Has a chat'] };
   var rows = (res.items || []).map(function(it) {
     var s = ST[it.status] || ST.unknown;
+    if (it.text) s = [s[0], it.text];
     return '<div style="display:flex;gap:8px;align-items:center;font-size:0.8rem;padding:3px 0;"><span style="width:8px;height:8px;border-radius:50%;background:' + s[0] + ';flex:none;"><\/span>'
       + '<strong>' + escapeHtml(it.number) + '<\/strong><span style="color:#64748b;">' + escapeHtml(it.label || '') + (it.isDealPhone ? ' · deal phone' : '') + '<\/span>'
       + '<span style="margin-left:auto;color:' + s[0] + ';">' + s[1] + '<\/span><\/div>';
@@ -1105,6 +1119,9 @@ function _migRenderContactCheck(res) {
   box.innerHTML = '<div style="background:' + tone.bg + ';border:1px solid ' + tone.bd + ';color:' + tone.fg + ';border-radius:8px;padding:9px 12px;margin-top:8px;">'
     + '<div style="font-weight:700;font-size:0.82rem;"><i class="fas ' + tone.ic + '" style="margin-right:6px;"><\/i>' + tone.t + '<\/div>' + issues
     + '<div style="margin-top:6px;border-top:1px solid ' + tone.bd + ';padding-top:4px;">' + rows + '<\/div>'
+    + '<details style="margin-top:6px;font-size:0.72rem;"><summary style="cursor:pointer;">How WATI answered<\/summary>'
+    + (res.items || []).map(function(it) { return '<div style="margin-top:3px;"><strong>' + escapeHtml(it.number) + '<\/strong>: ' + escapeHtml((it.via || []).join(' \u00B7 ') || '\u2014') + '<\/div>'; }).join('')
+    + (res.linkLookup ? '<div style="margin-top:3px;"><strong>Chat link<\/strong>: ' + escapeHtml(res.linkLookup) + '<\/div>' : '') + '<\/details>'
     + (res.chatLink ? '<div style="font-size:0.72rem;margin-top:6px;word-break:break-all;"><a href="' + escapeHtml(res.chatLink) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">Open the chat link on the deal<\/a><\/div>' : '')
     + '<\/div>';
 }
@@ -1178,6 +1195,9 @@ window.showDeliveryReport = function(r) {
     pdHtml = '<div style="margin-top:14px;padding:9px 12px;border-radius:8px;font-size:0.82rem;background:' + (pdOk ? '#f0fdf4' : r.practiceDoc.status === 'skipped' ? '#f8fafc' : '#fef2f2') + ';color:' + (pdOk ? '#166534' : r.practiceDoc.status === 'skipped' ? '#475569' : '#991b1b') + ';">'
       + '<strong>Practice document:<\/strong> ' + (pdOk ? 'access updated and checked' : r.practiceDoc.status === 'skipped' ? 'not updated' : 'NOT updated') + ' \u2014 ' + escapeHtml(r.practiceDoc.detail || '') + '<\/div>';
   }
+  if (r.classPlan && r.classPlan.lines) {
+    pdHtml += '<div style="margin-top:10px;padding:9px 12px;border-radius:8px;font-size:0.82rem;background:#f0f9ff;color:#075985;line-height:1.55;"><strong>Classes<\/strong><br>' + r.classPlan.lines.map(escapeHtml).join('<br>') + '<\/div>';
+  }
   var otc = r.oldTeacherClasses;
   if (otc) {
     var otcOk = otc.success;
@@ -1241,8 +1261,9 @@ function _otcRenderResult(res) {
   var list = function(title, arr, fn) { return arr && arr.length ? '<div style="margin-top:10px;font-weight:700;font-size:0.82rem;">' + title + '<\/div>' + arr.map(fn).join('') : ''; };
   _otcModal('<div style="font-size:1.05rem;font-weight:800;">' + (res && res.success ? '\u2705 Done' : '\u26A0 Not fully done') + '<\/div>'
     + '<div style="margin-top:6px;font-size:0.86rem;color:' + (res && res.success ? '#166534' : '#991b1b') + ';font-weight:700;">' + escapeHtml((res && res.message) || '') + '<\/div>'
-    + list('Cancelled', res && res.cancelled, function(i) { return '<div style="font-size:0.8rem;padding:4px 0;border-bottom:1px solid #e5e7eb;">' + escapeHtml(i.title) + ' \u00B7 ' + i.futureCount + ' class(es) \u00B7 ' + escapeHtml(i.first) + ' \u2192 ' + escapeHtml(i.last) + '<\/div>'; })
+    + list('Cancelled', res && res.cancelled, function(i) { return '<div style="font-size:0.8rem;padding:4px 0;border-bottom:1px solid #e5e7eb;"><span style="color:#64748b;">' + escapeHtml(i.calendar || '') + '<\/span><br>' + escapeHtml(i.title) + ' \u00B7 ' + i.futureCount + ' class(es) \u00B7 ' + escapeHtml(i.first) + ' \u2192 ' + escapeHtml(i.last) + '<\/div>'; })
     + list('Guests removed from future classes', res && res.guestsRemoved, function(g) { return '<div style="font-size:0.8rem;padding:4px 0;border-bottom:1px solid #e5e7eb;">' + escapeHtml(g.emails.join(', ')) + ' \u00B7 ' + escapeHtml(g.title) + ' (' + g.occurrences + ')<\/div>'; })
+    + list('Copies on other calendars (not edited)', (res && res.copies) || [], function(c) { return '<div style="font-size:0.8rem;padding:3px 0;color:#475569;">' + escapeHtml(c.calendar) + ': ' + escapeHtml(c.title) + ' \u00B7 ' + c.futureCount + ' \u2014 ' + (c.handled ? 'goes away with the class you cancelled' : 'not cancelled') + '<\/div>'; })
     + list('Not changed', res && res.skipped, function(t) { return '<div style="font-size:0.8rem;color:#b45309;padding:3px 0;">' + escapeHtml(t) + '<\/div>'; })
     + list('Problems', res && res.errors, function(t) { return '<div style="font-size:0.8rem;color:#991b1b;padding:3px 0;">' + escapeHtml(t) + '<\/div>'; })
     + '<div style="display:flex;justify-content:flex-end;margin-top:14px;">' + _otcCloseBtn() + '<\/div>');
@@ -1262,10 +1283,12 @@ function _otcRenderReview(r, ctx) {
     return '<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;margin-top:10px;">'
       + '<div style="font-weight:700;font-size:0.84rem;word-break:break-word;">' + escapeHtml(ev.title) + '<\/div>'
       + '<div style="font-size:0.76rem;color:#64748b;">' + escapeHtml(ev.calendar) + ' \u00B7 ' + ev.futureCount + ' class(es) from now on \u00B7 ' + escapeHtml(ev.desc.first) + (ev.desc.last !== ev.desc.first ? ' \u2192 ' + escapeHtml(ev.desc.last) : '') + '<\/div>'
-      + (ev.hasNewTeacher
+      + (ev.isCopy
+        ? '<div style="margin-top:6px;font-size:0.78rem;color:#475569;">This is only an invitation copy of a class organized by ' + escapeHtml(ev.organizer || 'another calendar') + '. It cannot be edited here, and it disappears by itself when the real class on the class schedule calendar is cancelled.<\/div>'
+        : ev.hasNewTeacher
         ? '<div style="margin-top:6px;font-size:0.78rem;color:#166534;font-weight:700;">\u2713 ' + escapeHtml(r.newTeacher) + '\u2019s class \u2014 kept. You can remove old guests below.<\/div>'
         : '<label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:0.82rem;font-weight:700;color:#b45309;cursor:pointer;"><input type="checkbox" class="otc-cancel" data-ev="' + i + '"' + (ev.defaultCancel ? ' checked' : '') + '> Cancel this class (' + escapeHtml(ev.desc.action.toLowerCase()) + ')<\/label>')
-      + '<div class="otc-guestbox" data-ev="' + i + '" style="margin-top:6px;"><div style="font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:2px;">Tick any guest to remove from the future classes:<\/div>' + guests + '<\/div><\/div>';
+      + (ev.isCopy ? '' : '<div class="otc-guestbox" data-ev="' + i + '" style="margin-top:6px;"><div style="font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:2px;">Tick any guest to remove from the future classes:<\/div>' + guests + '<\/div>') + '<\/div>';
   }).join('');
   var m = _otcModal('<div style="display:flex;align-items:center;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Clean up the calendar \u00B7 ' + escapeHtml(r.jlid) + '<\/div><button type="button" data-otc-close="1" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
     + '<div style="margin-top:6px;font-size:0.84rem;font-weight:700;color:' + (r.events.length ? '#0f172a' : '#92400e') + ';">' + escapeHtml(r.message || '') + '<\/div>'
@@ -1322,6 +1345,130 @@ window.migCancelOldClasses = function(extraCal) {
     })
     .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Calendar', (e && e.message) || String(e)); })
     .reviewLearnerCalendar(j, n, o, extra);
+};
+
+// ── Repeat options like Google Calendar's "Custom recurrence" ─────────────────────────────────────────────────────────────────
+var _REC_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+var _REC_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+var _REC_FULL = { Monday: 'MO', Tuesday: 'TU', Wednesday: 'WE', Thursday: 'TH', Friday: 'FR', Saturday: 'SA', Sunday: 'SU' };
+
+function _repeatText(rp) {
+  if (!rp) return '';
+  var unit = rp.unit || 'week', iv = Math.max(1, parseInt(rp.interval, 10) || 1);
+  var names = { MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Sat', SU: 'Sun' };
+  var t = iv === 1 ? 'Every ' + unit : 'Every ' + iv + ' ' + unit + 's';
+  if (unit === 'week' && (rp.byDays || []).length > 1) t += ' on ' + rp.byDays.map(function(d) { return names[d] || d; }).join(', ');
+  if (unit === 'month') t += rp.monthly === 'day' ? ' on the same date' : ' on the same weekday';
+  var end = rp.end || {};
+  if (end.type === 'count' && end.count) t += ', ends after ' + end.count + ' class' + (+end.count === 1 ? '' : 'es');
+  else if (end.type === 'until' && end.until) t += ', ends ' + end.until;
+  else t += ', until the plan ends';
+  return t;
+}
+// the custom setting of a class row (undefined unless the row is on "Custom")
+function _repeatOf(group) {
+  var sel = group && group.querySelector('.class-repeat-select');
+  if (!sel || sel.value !== 'custom' || !sel.dataset.custom) return undefined;
+  try { return JSON.parse(sel.dataset.custom); } catch (e) { return undefined; }
+}
+function _repeatSetSummary(group) {
+  var el = group.querySelector('.class-repeat-summary'), rp = _repeatOf(group);
+  if (!el) return;
+  el.innerHTML = rp ? '<i class="fas fa-redo" style="margin-right:5px;"><\/i>' + escapeHtml(_repeatText(rp)) + ' \u00B7 <a href="#" class="class-repeat-edit">edit<\/a>' : '';
+  el.style.display = rp ? 'block' : 'none';
+  var ed = el.querySelector('.class-repeat-edit');
+  if (ed) ed.addEventListener('click', function(e) { e.preventDefault(); openRepeatModal(group.querySelector('.class-repeat-select'), group); });
+}
+function _repeatChanged(sel, group) {
+  if (sel.value === 'custom') { openRepeatModal(sel, group); return; }
+  delete sel.dataset.custom;
+  sel.dataset.prev = sel.value;
+  _repeatSetSummary(group);
+}
+function openRepeatModal(sel, group) {
+  var dayName = (group.querySelector('.class-day-select') || {}).value || '';
+  var dayCode = _REC_FULL[dayName];
+  if (!dayCode) { sel.value = sel.dataset.prev || 'weekly'; showToast('error', 'Class day', 'Pick the class day first, then set how it repeats.'); return; }
+  var cur = null; try { cur = sel.dataset.custom ? JSON.parse(sel.dataset.custom) : null; } catch (e) {}
+  var st = cur || { interval: 1, unit: 'week', byDays: [dayCode], monthly: 'nth', end: { type: 'never' } };
+  if (st.byDays.indexOf(dayCode) === -1) st.byDays.push(dayCode);
+  // the date the series starts on, to word the monthly options (2nd Tuesday / day 14)
+  var sd = (typeof startDateInput !== 'undefined' && startDateInput && startDateInput.value) ? new Date(startDateInput.value + 'T00:00:00') : new Date();
+  var ordinal = function(n) { return n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : (n % 10 < 4 ? n % 10 : 0)]); };
+  var nthLabel = ordinal(Math.ceil(sd.getDate() / 7)) + ' ' + dayName;
+  var old = document.getElementById('repeatModal'); if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'repeatModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.45);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var field = 'height:36px;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;background:#f1f5f9;color:inherit;font-size:0.9rem;';
+  m.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:16px;width:360px;max-width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">'
+    + '<div style="font-size:1.1rem;font-weight:600;margin-bottom:18px;">Custom recurrence<\/div>'
+    + '<div style="display:flex;align-items:center;gap:10px;"><span>Repeat every<\/span>'
+    + '<input id="rcInterval" type="number" min="1" max="99" value="' + st.interval + '" style="' + field + 'width:64px;">'
+    + '<select id="rcUnit" style="' + field + 'width:110px;"><option value="day">day<\/option><option value="week">week<\/option><option value="month">month<\/option><option value="year">year<\/option><\/select><\/div>'
+    + '<div id="rcWeek" style="margin-top:18px;"><div style="margin-bottom:8px;">Repeat on<\/div><div style="display:flex;gap:6px;">'
+    + _REC_CODES.map(function(c, i) { return '<button type="button" data-code="' + c + '" class="rc-day" style="width:32px;height:32px;border-radius:50%;border:none;font-size:0.78rem;font-weight:600;cursor:pointer;">' + _REC_LETTERS[i] + '<\/button>'; }).join('')
+    + '<\/div><\/div>'
+    + '<div id="rcMonth" style="margin-top:18px;"><select id="rcMonthly" style="' + field + 'width:100%;"><option value="nth">Monthly on the ' + escapeHtml(nthLabel) + '<\/option><option value="day">Monthly on day ' + sd.getDate() + '<\/option><\/select><\/div>'
+    + '<div style="margin-top:20px;"><div style="margin-bottom:8px;">Ends<\/div>'
+    + '<label style="display:flex;align-items:center;gap:10px;height:38px;cursor:pointer;"><input type="radio" name="rcEnd" value="never"> When the plan\u2019s classes are used up<\/label>'
+    + '<label style="display:flex;align-items:center;gap:10px;height:38px;cursor:pointer;"><input type="radio" name="rcEnd" value="until"> On <input id="rcUntil" type="date" style="' + field + 'margin-left:auto;"><\/label>'
+    + '<label style="display:flex;align-items:center;gap:10px;height:38px;cursor:pointer;"><input type="radio" name="rcEnd" value="count"> After <span style="margin-left:auto;display:flex;align-items:center;gap:8px;"><input id="rcCount" type="number" min="1" max="500" value="12" style="' + field + 'width:70px;"> classes<\/span><\/label><\/div>'
+    + '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;"><button type="button" id="rcCancel" style="border:none;background:transparent;color:#2563eb;font-weight:600;cursor:pointer;padding:8px 14px;">Cancel<\/button>'
+    + '<button type="button" id="rcDone" style="border:none;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;padding:8px 18px;border-radius:99px;">Done<\/button><\/div><\/div>';
+  document.body.appendChild(m);
+  var $ = function(id) { return document.getElementById(id); };
+  $('rcUnit').value = st.unit;
+  var days = st.byDays.slice();
+  var paintDays = function() { m.querySelectorAll('.rc-day').forEach(function(b) { var on = days.indexOf(b.dataset.code) !== -1; b.style.background = on ? '#2563eb' : '#e2e8f0'; b.style.color = on ? '#fff' : '#334155'; }); };
+  var showUnit = function() { var u = $('rcUnit').value; $('rcWeek').style.display = u === 'week' ? '' : 'none'; $('rcMonth').style.display = u === 'month' ? '' : 'none'; };
+  m.querySelectorAll('.rc-day').forEach(function(b) { b.addEventListener('click', function() {
+    if (b.dataset.code === dayCode) return; // the class day itself always stays
+    var i = days.indexOf(b.dataset.code); if (i === -1) days.push(b.dataset.code); else days.splice(i, 1); paintDays();
+  }); });
+  $('rcUnit').addEventListener('change', showUnit);
+  $('rcMonthly').value = st.monthly;
+  var e0 = st.end || { type: 'never' };
+  m.querySelector('input[name="rcEnd"][value="' + (e0.type || 'never') + '"]').checked = true;
+  if (e0.until) $('rcUntil').value = e0.until;
+  if (e0.count) $('rcCount').value = e0.count;
+  paintDays(); showUnit();
+  var close = function() { m.remove(); };
+  $('rcCancel').addEventListener('click', function() { close(); if (!sel.dataset.custom) { sel.value = sel.dataset.prev || 'weekly'; } });
+  m.addEventListener('click', function(e) { if (e.target === m) $('rcCancel').click(); });
+  $('rcDone').addEventListener('click', function() {
+    var iv = parseInt($('rcInterval').value, 10);
+    if (!(iv >= 1 && iv <= 99)) { showToast('error', 'Repeat every', 'Enter a number from 1 to 99.'); return; }
+    var type = m.querySelector('input[name="rcEnd"]:checked').value, end = { type: type };
+    if (type === 'count') { end.count = parseInt($('rcCount').value, 10); if (!(end.count >= 1)) { showToast('error', 'Ends', 'Enter how many classes.'); return; } }
+    if (type === 'until') { end.until = $('rcUntil').value; if (!end.until) { showToast('error', 'Ends', 'Pick the end date.'); return; } }
+    var cfg = { interval: iv, unit: $('rcUnit').value, byDays: days.slice(), monthly: $('rcMonthly').value, end: end };
+    sel.dataset.custom = JSON.stringify(cfg);
+    sel.value = 'custom';
+    var opt = sel.querySelector('option[value="custom"]'); if (opt) opt.textContent = 'Custom\u2026';
+    _repeatSetSummary(group);
+    close();
+  });
+}
+
+// ── Open the HubSpot deal / ticket of the learner on the page ────────────────────────────────────────────────────────────
+window.migOpenHubspot = function(kind) {
+  var j = ((document.getElementById('jlid') || {}).value || '').trim();
+  var deal = window._migDealId || '', ticket = window._migTicketId || '';
+  if (kind === 'ticket') {
+    if (!ticket) { showToast('info', 'No ticket', 'No migration ticket was found for this learner. Fetch the learner first.'); return; }
+    window.open('https://app.hubspot.com/contacts/7729491/record/0-5/' + encodeURIComponent(ticket), '_blank', 'noopener');
+    return;
+  }
+  if (deal) { window.open('https://app.hubspot.com/contacts/7729491/deal/' + encodeURIComponent(deal), '_blank', 'noopener'); return; }
+  if (!j) { showToast('info', 'No deal', 'Fetch the learner first.'); return; }
+  window.open('https://app.hubspot.com/contacts/7729491/objects/0-3/views/all/list?query=' + encodeURIComponent(j), '_blank', 'noopener');
+};
+window.openOnboardingDeal = function() {
+  var d = ((document.getElementById('onboardingParentDealId') || {}).value || '').trim();
+  var j = ((document.getElementById('onboardingParentJlid') || {}).value || '').trim();
+  if (!d && !j) { showToast('info', 'No deal', 'Fetch the learner first.'); return; }
+  window.open(d ? 'https://app.hubspot.com/contacts/7729491/deal/' + encodeURIComponent(d) : 'https://app.hubspot.com/contacts/7729491/objects/0-3/views/all/list?query=' + encodeURIComponent(j), '_blank', 'noopener');
 };
 
 function _updateSessionGroupCET(sessionGroup, prefix) {
@@ -2759,7 +2906,7 @@ function updateDashboardReasons(result) {
           const minute = group.querySelector('.class-minute-select').value;
           const meridiem = group.querySelector('.class-meridiem-select').value;
           const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
-          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every, repeat: _repeatOf(group) } : null;
       }).filter(Boolean);
       if (classSessions.length === 0) {
           showToast('error', 'Validation Error', 'At least one complete class schedule is required.');
@@ -2882,7 +3029,7 @@ function submitMigrationForm(e) {
           const minute = group.querySelector('.class-minute-select').value;
           const meridiem = group.querySelector('.class-meridiem-select').value;
           const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
-          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every, repeat: _repeatOf(group) } : null;
       }).filter(Boolean);
 
       // 3. Capture Intervention Teams
@@ -3213,6 +3360,8 @@ function submitMigrationForm(e) {
       if (cb) cb.checked = false;
       if (typeof startDateInput !== 'undefined' && startDateInput) delete startDateInput.dataset.manual;
       window._migTypeManual = false;
+      window._migRemaining = null;
+      const _ne = document.getElementById('bookClassesNumEvents'); if (_ne) delete _ne.dataset.manual;
       const _cc = document.getElementById('migContactCheck'); if (_cc) _cc.innerHTML = '';
     }
 
@@ -3902,7 +4051,7 @@ function collectEmailFormData(emailType) {
             const minute = group.querySelector('.class-minute-select').value;
             const meridiem = group.querySelector('.class-meridiem-select').value;
             const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
-          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every, repeat: _repeatOf(group) } : null;
         }).filter(Boolean);
         
         // --- CHANGED SECTION START ---
@@ -10827,6 +10976,8 @@ function fetchMigrationSpecificData() {
                 hideLoading();
                 if (result.success) {
                     const data = result.data;
+                    window._migDealId = data.dealId || '';
+                    window._migTicketId = data.ticketId || '';
 
                     // 1. Populate Basic Fields
                     jlidInput.value = data.jlid;
@@ -11316,6 +11467,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.76': [
+      "**Repeat like Google Calendar**: each class row has Weekly / Every 2 weeks / Every 4 weeks / Monthly / Custom. Custom opens a Custom recurrence dialog: repeat every N days, weeks, months or years, which weekdays, monthly on the same date or the same weekday, and when it ends (when the plan’s classes are used up, on a date, or after N classes).",
+      "**Attrition adds 2 classes, and spells it out**: for attrition reasons the classes to book are the pending ones plus 2, in the manual form and in auto migration, shown as: 40 classes used out of 48 / 8 classes pending / 2 classes added for attrition of teacher / 10 classes booked with the new teacher. Auto migration puts the same lines on the ticket note and in the result popup. A number you type by hand is never overwritten.",
+      "**Open deal / Open ticket**: new buttons in the What happens when you submit panel open the learner’s HubSpot deal and the migration ticket; the onboarding form has an Open deal button next to the fetch button.",
+      "**Calendar clean-up no longer reports a false failure**: a class that only shows on the old teacher's own calendar as an invitation copy cannot be edited there (the app only has view access) and does not need to be: it disappears when the real class on the class schedule calendar is cancelled. These copies are now listed as 'not edited' instead of as an error, and a real permission problem is explained in plain words.",
+    ],
+    'V10.75': [
+      "**Chat-link check no longer cries wolf**: it used to say 'No WATI chat yet' and 'Chat link does not match' for a number that has a WATI chat but no WhatsApp ID. It now looks each number up several ways (contact, contact list, messages), asks WATI which number the chat link belongs to, and only says 'does not match' when that is proven. Otherwise it says 'Could not confirm' and shows how WATI answered.",
+    ],
     'V10.74': [
       "**Clean up the learner’s calendar**: read from the calendar itself, so it works for a teacher who has left and is no longer in the sheet. The new Clean Up Calendar button shows every class of the learner from now on and who is on it: tick the old teacher’s classes to cancel and any old guest (an old employee) to remove from the future classes. Auto migration does the obvious case itself (a class titled with a teacher code that is not the new teacher’s) after booking the new classes and lists any other guests for you to check. Only classes that have not started are ever changed; the new teacher, organizer and parents are protected; and it checks afterwards that nothing is left behind and no past class went missing.",
       "**Contacts you untick stay skipped**: untick a number or email in the migration form and it is remembered for that learner. The next manual migration shows it unticked and auto migration never messages it. Tick it again to bring it back. Only contacts you unticked are skipped.",
@@ -14285,7 +14445,7 @@ function migSummaryRender() {
   var bookStatus = (document.getElementById('bookClassesWithNewTeacherStatus') || {}).textContent || '';
   var classes = _migVal('bookClassesNumEvents');
   if (/booked/i.test(bookStatus)) add('ok', 'Classes booked', bookStatus.trim());
-  else add('off', 'Classes not booked yet', 'Use "Book classes with new teacher"' + (classes ? ' (' + classes + ' classes)' : '') + ' in Teacher & Booking');
+  else add('off', 'Classes not booked yet', 'Use "Book classes with new teacher"' + (classes ? ' (' + classes + ' classes' + (_isAttritionReasonClient((document.getElementById('reasonOfMigration') || {}).value) ? ', including 2 for attrition' : '') + ')' : '') + ' in Teacher & Booking');
 
   var icon = { ok: '✓', wn: '!', off: '–' };
   box.innerHTML = items.map(function(i) {
@@ -15482,6 +15642,35 @@ document.addEventListener('DOMContentLoaded', function() {
  * "No. of Sessions" fields now represent the TOTAL classes to book, split
  * evenly across however many weekly session rows are configured.
  */
+// What to book for this learner: used / pending / +2 for attrition / to book (also updates the "Number of classes" box)
+function _isAttritionReasonClient(r) {
+  r = String(r || '').toLowerCase();
+  return ['attrition', 'teacher on leave', 'maternity', 'higher studies'].some(function(k) { return r.indexOf(k) !== -1; });
+}
+function _migRenderClassPlan() {
+  var res = window._migRemaining;
+  var statusEl = document.getElementById('bookClassesRemainingStatus'), n = document.getElementById('bookClassesNumEvents');
+  if (!res || !statusEl || !n) return;
+  var reason = (document.getElementById('reasonOfMigration') || {}).value || '';
+  var teacher = (document.getElementById('newTeacher') || {}).value || '';
+  var left = Math.max(0, Math.round(Number(res.classesLeft) || 0)), done = Math.max(0, Math.round(Number(res.classesDone) || 0));
+  var extra = _isAttritionReasonClient(reason) ? 2 : 0;
+  if (n.dataset.manual !== '1') n.value = left + extra;
+  var toBook = parseInt(n.value, 10) || (left + extra);
+  var lines = [done + ' classes used out of ' + (done + left), left + ' classes pending'];
+  if (extra) lines.push(extra + ' classes added for attrition of teacher');
+  lines.push(toBook + ' classes to book' + (teacher ? ' with ' + teacher : ''));
+  statusEl.innerHTML = '<div style="color:#166534;font-weight:600;line-height:1.5;">' + lines.map(escapeHtml).join('<br>') + '<\/div>'
+    + (n.dataset.manual === '1' && toBook !== left + extra ? '<div style="color:#d97706;">You changed the number by hand (suggested: ' + (left + extra) + ').<\/div>' : '')
+    + '<div style="color:#94a3b8;font-size:0.72rem;">From ' + (res.source === 'hubspot' ? 'HubSpot subscription data' : 'the PRMS/CPRS estimate') + (res.currentCourse ? ' \u00B7 ' + escapeHtml(res.currentCourse) : '') + '<\/div>';
+  _updateBookClassesSplitPreview();
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var rs = document.getElementById('reasonOfMigration'); if (rs) rs.addEventListener('change', _migRenderClassPlan);
+  var nt = document.getElementById('newTeacher'); if (nt) nt.addEventListener('change', _migRenderClassPlan);
+  var ne = document.getElementById('bookClassesNumEvents'); if (ne) ne.addEventListener('input', function(e) { if (e.isTrusted) { ne.dataset.manual = '1'; _migRenderClassPlan(); } });
+});
+
 function _remainingClassesStatusText(res) {
   var srcLabel = res.source === 'hubspot' ? 'HubSpot subscription data' : 'PRMS/CPRS estimate';
   return '✓ ' + res.classesLeft + ' classes remaining (' + res.classesDone + ' taken so far'
@@ -15709,7 +15898,7 @@ document.addEventListener('DOMContentLoaded', function() {
       var minute = group.querySelector('.class-minute-select').value;
       var meridiem = group.querySelector('.class-meridiem-select').value;
       var every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
-      return (day && hour && minute && meridiem) ? { day: day, time: hour + ':' + minute + ' ' + meridiem, every: every } : null;
+      return (day && hour && minute && meridiem) ? { day: day, time: hour + ':' + minute + ' ' + meridiem, every: every, repeat: _repeatOf(group) } : null;
     }).filter(Boolean);
 
     var extraEmails = Array.from(document.querySelectorAll('input[name="emailContactTarget"]:checked')).map(function(cb) { return cb.value; }).filter(Boolean);
@@ -15903,9 +16092,9 @@ function _autoFetchRemainingClasses(jlid) {
         return;
       }
       var n = document.getElementById('bookClassesNumEvents');
-      if (n) n.value = res.classesLeft;
-      if (statusEl) { statusEl.textContent = _remainingClassesStatusText(res); statusEl.style.color = '#16a34a'; }
-      _updateBookClassesSplitPreview();
+      window._migRemaining = res;
+      if (n) delete n.dataset.manual;
+      _migRenderClassPlan();
     })
     .withFailureHandler(function(err) {
       if (fetchBtn) fetchBtn.disabled = false;
