@@ -1471,6 +1471,58 @@ window.openOnboardingDeal = function() {
   window.open(d ? 'https://app.hubspot.com/contacts/7729491/deal/' + encodeURIComponent(d) : 'https://app.hubspot.com/contacts/7729491/objects/0-3/views/all/list?query=' + encodeURIComponent(j), '_blank', 'noopener');
 };
 
+// ── Close the migration ticket by hand (fills slot status, intervened by, completed date, moves it to Completed) ─────────────
+function _ctModal(html) {
+  var old = document.getElementById('ctModal'); if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'ctModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  m.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:14px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">' + html + '<\/div>';
+  m.addEventListener('click', function(e) { if (e.target === m || (e.target.getAttribute && e.target.getAttribute('data-ct-close'))) m.remove(); });
+  document.body.appendChild(m);
+  return m;
+}
+window.migCloseTicket = function() {
+  var j = ((document.getElementById('jlid') || {}).value || '').trim();
+  if (!j) { showToast('error', 'Learner', 'Load a learner (JLID) first.'); return; }
+  var boxes = Array.from(document.querySelectorAll('input[name="migrationIntervenedBy"]:checked')).map(function(c) { return c.value; });
+  showLoading('Checking the ticket\u2026');
+  google.script.run
+    .withSuccessHandler(function(r) {
+      hideLoading();
+      if (!r || !r.success) { showToast('error', 'Ticket', (r && r.message) || 'Could not read the ticket.'); return; }
+      var row = function(label, cur, will) { return '<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:0.84rem;"><span style="width:150px;color:#64748b;">' + label + '<\/span><span style="flex:1;">' + (cur ? escapeHtml(cur) + ' <span style="color:#64748b;">(kept)<\/span>' : (will ? '<strong>' + escapeHtml(will) + '<\/strong> <span style="color:#166534;">(will be filled)<\/span>' : '\u2014')) + '<\/span><\/div>'; };
+      var checks = (r.checks || []).map(function(c) { return '<div style="font-size:0.82rem;padding:2px 0;color:' + (c.ok ? '#166534' : '#b45309') + ';">' + (c.ok ? '\u2713 ' : '\u26A0 ') + escapeHtml(c.text) + '<\/div>'; }).join('');
+      var warn = (r.checks || []).some(function(c) { return !c.ok; });
+      var m = _ctModal('<div style="display:flex;align-items:center;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Close the migration ticket<\/div><button type="button" data-ct-close="1" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
+        + '<div style="margin-top:4px;font-size:0.8rem;color:#64748b;word-break:break-word;">#' + escapeHtml(r.ticketId) + ' \u00B7 ' + escapeHtml(r.subject || '') + ' \u00B7 now: <strong>' + escapeHtml(r.stageName || '') + '<\/strong> \u00B7 <a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener">open in HubSpot<\/a><\/div>'
+        + (r.alreadyCompleted ? '<div style="margin-top:10px;font-weight:700;color:#166534;">This ticket is already Migration Completed.<\/div>' : '')
+        + '<div style="margin-top:12px;">' + row('Migration slot status', r.current.slotStatus, r.willSet.slotStatus) + row('Migration intervened by', r.current.intervenedBy, r.willSet.intervenedBy) + row('Migration completed date', r.current.completedDate, r.willSet.completedDate) + '<\/div>'
+        + '<div style="margin-top:12px;">' + checks + '<\/div>'
+        + '<div style="margin-top:6px;font-size:0.74rem;color:#64748b;">Values already on the ticket are never overwritten. \u201CIntervened by\u201D uses the boxes ticked in the form, else the ticket\u2019s stage history.<\/div>'
+        + (warn ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:0.82rem;font-weight:700;color:#b45309;cursor:pointer;"><input type="checkbox" id="ctForce"> Close it anyway<\/label>' : '')
+        + '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;"><button type="button" data-ct-close="1" class="btn btn-outline btn-sm">Close this window<\/button>'
+        + (r.alreadyCompleted ? '' : '<button type="button" id="ctGo" class="btn btn-sm" style="background:#16a34a;color:#fff;border:none;"' + (warn ? ' disabled' : '') + '>Close the ticket<\/button>') + '<\/div>');
+      var go = document.getElementById('ctGo'), force = document.getElementById('ctForce');
+      if (force && go) force.addEventListener('change', function() { go.disabled = !force.checked; });
+      if (go) go.addEventListener('click', function() {
+        go.disabled = true; go.textContent = 'Closing\u2026';
+        google.script.run
+          .withSuccessHandler(function(res) {
+            _ctModal('<div style="font-size:1.05rem;font-weight:800;">' + (res && res.success ? '\u2705 Done' : '\u26A0 Not fully done') + '<\/div>'
+              + '<div style="margin-top:6px;font-size:0.86rem;font-weight:700;color:' + (res && res.success ? '#166534' : '#991b1b') + ';">' + escapeHtml((res && res.message) || '') + '<\/div>'
+              + (res && res.link ? '<div style="margin-top:8px;"><a href="' + escapeHtml(res.link) + '" target="_blank" rel="noopener">Open the ticket in HubSpot<\/a><\/div>' : '')
+              + '<div style="display:flex;justify-content:flex-end;margin-top:14px;"><button type="button" data-ct-close="1" class="btn btn-outline btn-sm">Close<\/button><\/div>');
+            if (res && res.success) { try { _ticTicketStage = '128913753'; if (typeof _renderTicActionStrip === 'function') _renderTicActionStrip(); } catch (e) {} }
+          })
+          .withFailureHandler(function(e) { _ctModal('<div style="color:#991b1b;font-weight:700;">' + escapeHtml((e && e.message) || String(e)) + '<\/div><div style="display:flex;justify-content:flex-end;margin-top:14px;"><button type="button" data-ct-close="1" class="btn btn-outline btn-sm">Close<\/button><\/div>'); })
+          .closeMigrationTicket(j, { intervenedBy: boxes, performedBy: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : '' });
+      });
+    })
+    .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Ticket', (e && e.message) || String(e)); })
+    .previewMigrationTicketClose(j, boxes);
+};
+
 function _updateSessionGroupCET(sessionGroup, prefix) {
   if (prefix === 'migration') { try { _autoStartDate(); } catch (e) {} }
   var preview = sessionGroup.querySelector('.session-cet-preview');
@@ -11467,6 +11519,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.77': [
+      "**Close the migration ticket by hand**: the new Close ticket button (What happens when you submit) fills the same ticket fields auto migration does (Migration slot status, Migration intervened by, Migration completed date), moves the ticket to Migration Completed, and re-reads it to prove it. It first shows what will be filled, keeps anything already on the ticket, and warns if no migration message or class booking is recorded for the learner.",
+    ],
     'V10.76': [
       "**Repeat like Google Calendar**: each class row has Weekly / Every 2 weeks / Every 4 weeks / Monthly / Custom. Custom opens a Custom recurrence dialog: repeat every N days, weeks, months or years, which weekdays, monthly on the same date or the same weekday, and when it ends (when the plan’s classes are used up, on a date, or after N classes).",
       "**Attrition adds 2 classes, and spells it out**: for attrition reasons the classes to book are the pending ones plus 2, in the manual form and in auto migration, shown as: 40 classes used out of 48 / 8 classes pending / 2 classes added for attrition of teacher / 10 classes booked with the new teacher. Auto migration puts the same lines on the ticket note and in the result popup. A number you type by hand is never overwritten.",

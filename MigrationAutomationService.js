@@ -1156,9 +1156,131 @@ var MIG_AUTO = (function() {
     return { success: true, rows: rows, total: body.total || rows.length, truncated: (body.total || 0) > rows.length, fetchedAt: new Date().toISOString() };
   }
 
-  return { run: run, runForJlid: runForJlid, verifyForJlid: verifyForJlid, listReady: listReady };
+  // ── Close a migration ticket by hand (manual migrations) — the same fields and stage move auto migration does ───────────────────
+  var CLOSE_PROPS = ['subject', 'learner_uid', 'hs_pipeline_stage', 'migration_slot_status__t_', 'migration_execution_status', 'migration_completed_date', 'new_teacher', 'reason_of_migration__t_'];
+  var STAGE_LABEL = { '128913747': 'Migration Triggered', '128913748': 'Work in progress', '128913750': 'TP Pending', '128913752': 'CLS Pending', '133755411': 'Approved by CLS',
+    '1065336836': 'Execution Pending', '128913749': 'PR Pending', '128913753': 'Migration Completed', '1030980247': 'CLS Rejected' };
+
+  function _latestTicket(jlid) {
+    var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/search', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + _token(), 'Content-Type': 'application/json' }, muteHttpExceptions: true,
+      payload: JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'learner_uid', operator: 'EQ', value: jlid }] }], properties: CLOSE_PROPS, sorts: [{ propertyName: 'createdate', direction: 'DESCENDING' }], limit: 1 })
+    });
+    if (resp.getResponseCode() !== 200) return { error: 'HubSpot error ' + resp.getResponseCode() };
+    var t = (JSON.parse(resp.getContentText()).results || [])[0];
+    return t ? { ticket: t } : { error: 'No migration ticket found for ' + jlid + '.' };
+  }
+  function _readTicket(ticketId) {
+    var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/' + ticketId + '?properties=' + CLOSE_PROPS.join(','), { method: 'GET', headers: { 'Authorization': 'Bearer ' + _token() }, muteHttpExceptions: true });
+    return resp.getResponseCode() === 200 ? JSON.parse(resp.getContentText()) : null;
+  }
+  var _INTERV = ['CLS Intervention', 'TP Intervention', 'Ops Intervention'];
+  function _normInterv(list) {
+    var out = [];
+    (list || []).forEach(function(v) { v = String(v || '').trim(); if (_INTERV.indexOf(v) !== -1 && out.indexOf(v) === -1) out.push(v); });
+    return out;
+  }
+  function _todayIso() { return Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd'); }
+
+  // What closing would do, and whether the migration looks finished. Read-only.
+  function closeInfo(jlid, intervenedBy) {
+    var out = { success: false, jlid: String(jlid || '').trim() };
+    try {
+      if (!out.jlid) { out.message = 'Load a learner first.'; return out; }
+      var f = _latestTicket(out.jlid);
+      if (f.error) { out.message = f.error; return out; }
+      var t = f.ticket, p = t.properties || {};
+      var hist = _getTicketIntervention(t.id) || {};
+      var chosen = _normInterv(intervenedBy);
+      out.ticketId = t.id; out.subject = p.subject || ''; out.stage = p.hs_pipeline_stage || ''; out.stageName = STAGE_LABEL[out.stage] || out.stage;
+      out.alreadyCompleted = out.stage === STAGE.COMPLETED;
+      out.link = 'https://app.hubspot.com/contacts/7729491/record/0-5/' + t.id;
+      out.current = { slotStatus: p.migration_slot_status__t_ || '', intervenedBy: p.migration_execution_status || '', completedDate: p.migration_completed_date || '' };
+      out.willSet = {
+        slotStatus: p.migration_slot_status__t_ ? '' : (hist.slotStatus || 'Matched by Ops'),
+        intervenedBy: p.migration_execution_status ? '' : (chosen.length ? chosen.join(';') : (hist.intervenedBy || 'Ops Intervention')),
+        completedDate: p.migration_completed_date ? '' : _todayIso()
+      };
+      // does it look finished?
+      var checks = [];
+      try {
+        var dr = getDeliveryReport(out.jlid);
+        var sent = (dr && dr.success && dr.rows || []).filter(function(r) { return r.status === 'sent'; }).length;
+        var failed = (dr && dr.success && dr.rows || []).filter(function(r) { return r.status === 'failed'; }).length;
+        checks.push({ key: 'messages', ok: sent > 0 && failed === 0, text: sent > 0 ? (failed ? sent + ' recipient(s) got the migration message, ' + failed + ' FAILED' : sent + ' recipient(s) got the migration message') : 'No migration message is recorded as sent for this learner' });
+      } catch (e1) { checks.push({ key: 'messages', ok: false, text: 'Could not check the messages' }); }
+      try {
+        var newT = '';
+        try { newT = getTeacherLabel(p.new_teacher) || ''; } catch (e2) {}
+        var lg = getBookingLogForJlid(out.jlid);
+        var act = (lg && lg.success && lg.rows || []).filter(function(r) { return r.status === 'Active' && String(r.eventTitle || '').indexOf('Reserved : ') !== 0; });
+        var mine = newT ? act.filter(function(r) { return String(r.teacherName || '').toLowerCase().indexOf(newT.toLowerCase()) !== -1 || newT.toLowerCase().indexOf(String(r.teacherName || '').toLowerCase()) !== -1; }) : act;
+        checks.push({ key: 'classes', ok: mine.length > 0, text: mine.length ? 'Classes are booked' + (newT ? ' with ' + newT : '') : 'No classes are recorded as booked' + (newT ? ' with ' + newT : '') + ' in the booking log' });
+      } catch (e3) { checks.push({ key: 'classes', ok: false, text: 'Could not check the class booking' }); }
+      out.checks = checks;
+      out.success = true;
+      return out;
+    } catch (e) {
+      Logger.log('[MIG_AUTO] closeInfo: ' + e.message);
+      out.message = e.message;
+      return out;
+    }
+  }
+
+  // Fills the ticket fields that are empty (never overwrites what a person set), moves it to Completed, then re-reads it to prove it.
+  function closeTicket(jlid, opts) {
+    opts = opts || {};
+    var out = { success: false, jlid: String(jlid || '').trim(), steps: [] };
+    try {
+      var info = closeInfo(jlid, opts.intervenedBy);
+      if (!info.success) { out.message = info.message; return out; }
+      out.ticketId = info.ticketId; out.link = info.link;
+      if (info.alreadyCompleted) { out.success = true; out.already = true; out.message = 'The ticket is already Migration Completed. Nothing was changed.'; return out; }
+      var slot = String(opts.slotStatus || '').trim() || info.willSet.slotStatus;
+      var patch = {};
+      if (!info.current.slotStatus && slot) patch.migration_slot_status__t_ = slot;
+      if (info.willSet.intervenedBy) patch.migration_execution_status = info.willSet.intervenedBy;
+      patch.mig_auto_error = '';
+      var pr = _patchTicketProps(info.ticketId, patch);
+      if (!pr.ok) { out.message = 'HubSpot would not save the ticket fields (HTTP ' + pr.code + (pr.body ? ': ' + pr.body : '') + '). The ticket was not closed.'; return out; }
+      out.steps.push('Ticket fields saved');
+      var st = _patchTicketStage(info.ticketId, STAGE.COMPLETED);
+      if (!st.ok) { out.message = 'The fields were saved, but HubSpot would not move the ticket to Completed (HTTP ' + st.code + (st.body ? ': ' + st.body : '') + '). A required ticket field may be missing: open the ticket and check.'; return out; }
+      out.steps.push('Moved to Migration Completed');
+      // the completed date: HubSpot may fill it when the ticket reaches Completed; if it did not, set it
+      var after = _readTicket(info.ticketId);
+      var ap = (after && after.properties) || {};
+      if (!ap.migration_completed_date) {
+        var dp = _patchTicketProps(info.ticketId, { migration_completed_date: _todayIso() });
+        out.steps.push(dp.ok ? 'Completed date set' : 'Completed date could NOT be set (HTTP ' + dp.code + ')');
+        after = _readTicket(info.ticketId); ap = (after && after.properties) || {};
+      }
+      out.final = { stage: ap.hs_pipeline_stage || '', stageName: STAGE_LABEL[ap.hs_pipeline_stage] || ap.hs_pipeline_stage || '', slotStatus: ap.migration_slot_status__t_ || '', intervenedBy: ap.migration_execution_status || '', completedDate: ap.migration_completed_date || '' };
+      out.success = out.final.stage === STAGE.COMPLETED && !!out.final.slotStatus && !!out.final.intervenedBy && !!out.final.completedDate;
+      out.message = out.success
+        ? 'Ticket closed and checked: ' + out.final.stageName + ' \u00B7 ' + out.final.slotStatus + ' \u00B7 ' + out.final.intervenedBy + ' \u00B7 completed ' + out.final.completedDate + '.'
+        : 'NOT fully done: after the change HubSpot shows stage "' + out.final.stageName + '"' + (!out.final.slotStatus ? ', slot status empty' : '') + (!out.final.intervenedBy ? ', intervened-by empty' : '') + (!out.final.completedDate ? ', completed date empty' : '') + '. Open the ticket and check.';
+      try {
+        _addTicketNote(info.ticketId, (out.success ? '\u2705' : '\u26A0') + ' Ticket closed from the migration page by ' + (opts.performedBy || 'a team member') + '.\n'
+          + 'Slot status: ' + (out.final.slotStatus || '-') + ' | Intervened by: ' + (out.final.intervenedBy || '-') + ' | Completed: ' + (out.final.completedDate || '-')
+          + '\n' + (info.checks || []).map(function(c) { return (c.ok ? '\u2705 ' : '\u26A0 ') + c.text; }).join('\n'));
+      } catch (ne) { Logger.log('[MIG_AUTO] close note failed: ' + ne.message); }
+      try { logAction('Migration Ticket Closed', out.jlid, '', '', '', '', out.success ? 'Success' : 'Partial Success', out.message, '', opts.performedBy || ''); } catch (le) {}
+      return out;
+    } catch (e) {
+      Logger.log('[MIG_AUTO] closeTicket: ' + e.message);
+      out.message = 'Could not close the ticket: ' + e.message;
+      return out;
+    }
+  }
+
+  return { run: run, runForJlid: runForJlid, verifyForJlid: verifyForJlid, listReady: listReady, closeInfo: closeInfo, closeTicket: closeTicket };
 
 })();
+
+// ── Manual migration: close the ticket the same way auto migration does ───────────────────────────────
+function previewMigrationTicketClose(jlid, intervenedBy) { return MIG_AUTO.closeInfo(jlid, intervenedBy); }
+function closeMigrationTicket(jlid, opts) { return MIG_AUTO.closeTicket(jlid, opts); }
 
 // ── Learner Migration screen: tickets waiting to be migrated ─────────────────
 function getReadyToMigrate() {

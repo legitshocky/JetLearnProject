@@ -1,6 +1,10 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-12] — Close the migration ticket by hand (V10.77)
+- `MigrationAutomationService.js`: `closeInfo` / `closeTicket` inside `MIG_AUTO` (public `previewMigrationTicketClose`, `closeMigrationTicket`): fills `migration_slot_status__t_` / `migration_execution_status` only when empty, moves to Completed (128913753), sets `migration_completed_date` if HubSpot did not, re-reads the ticket to verify, writes a ticket note and an audit row. Readiness checks use the Delivery Log and the Class Booking Log. `JavaScript.html` `migCloseTicket` dialog, `Index.html` Close ticket button.
+
+---
 ## [2026-12-11] — Calendar copies, Google-style custom repeat, attrition +2 classes, open deal/ticket (V10.76)
 - `ReserveSlot.js`: `_customRRule` (interval, unit day/week/month/year, weekdays, monthly date/weekday, ends never/until/count), `_recurrenceRule(every,count,occDate,repeat)`, `_repeatText`, `_isAttritionReason`, `_classPlan` (pending + `ATTRITION_EXTRA_CLASSES`=2 with the four summary lines). `MigrationAutomationService.js` `_bookClasses` books `_classPlan(...).toBook` and puts the lines on the ticket note / result (`classPlan`). `JavaScript.html`: Custom recurrence dialog (`openRepeatModal`), `_migRenderClassPlan` (never overwrites a hand-typed number), `migOpenHubspot` / `openOnboardingDeal`; `HubSpotService.js` hybrid fetch returns `ticketId`.
 - `OldTeacherClassService.js`: `_otcIsCopy` (event on a non-master calendar whose organizer is another calendar) -> never edited, reported under `copies` / `pendingCopies`, shown in the review as not tickable; `_otcFriendlyError` turns Forbidden/403 into a plain explanation (names the account the app runs as). Same handling in the auto path.

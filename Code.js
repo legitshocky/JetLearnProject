@@ -911,7 +911,7 @@ function updateJetGuideByIndex(rowIndex, updates) {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-const APP_VERSION = "10.76";
+const APP_VERSION = "10.77";
 
 function getAppVersion() {
   return APP_VERSION;
