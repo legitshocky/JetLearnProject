@@ -508,6 +508,19 @@ function sendMigrationEmail(data, attachments = []) {
   let notes = [];
   let watiSuccess = true; 
   let timeline = [];
+  var practiceDoc = { status: 'skipped', detail: '', url: '' };
+  const deliveries = [];
+  var _dlv = function(channel, to, status, reason, who) { deliveries.push({ channel: channel, to: String(to || ''), who: who || '', status: status, reason: reason || '' }); };
+  var _runId = data._runId || ('run_' + new Date().getTime());
+  var _finishDeliveries = function() {
+    try {
+      var contacts = getWatiContactsForJlid(data.jlid);
+      _dlAddNotSent(deliveries, contacts, { whatsappOff: !data.sendWhatsappToParent, emailOff: !data.sendEmailToParentAlso });
+    } catch (fe) { Logger.log('[Migration] delivery contact list failed: ' + fe.message); }
+    _logDeliveries(data, _runId, deliveries, data.performedBy === 'MigrationAutomation' ? 'Auto' : 'Manual');
+    var bad = deliveries.filter(function(d) { return d.status !== 'sent'; });
+    notes.push('Delivery: ' + (deliveries.length - bad.length) + ' of ' + deliveries.length + ' recipients got it' + (bad.length ? ' | NOT: ' + bad.map(function(d) { return d.to + ' (' + d.status + (d.reason ? ': ' + d.reason : '') + ')'; }).join(', ') : ''));
+  };
 
   try {
     _migStopIfCancelled(data, 'the practice document');
@@ -518,21 +531,32 @@ function sendMigrationEmail(data, attachments = []) {
     try {
       const pdHsResult = fetchHubspotByJlid(data.jlid);
       const existingDocLink = pdHsResult.success ? (pdHsResult.data.practiceDocumentLink || '') : '';
-      if (existingDocLink && data.newTeacher) {
+      practiceDoc.url = existingDocLink;
+      if (!pdHsResult.success) {
+        practiceDoc = { status: 'failed', detail: 'could not read the deal from HubSpot, so the practice document was not checked', url: '' };
+      } else if (!existingDocLink) {
+        practiceDoc = { status: 'skipped', detail: 'the deal has no practice document link, so nothing was updated', url: '' };
+      } else if (!data.newTeacher) {
+        practiceDoc = { status: 'failed', detail: 'no new teacher to give access to', url: existingDocLink };
+      } else {
         const pdUpdateRes = _updateExistingPracticeDocTeacher(existingDocLink, data.newTeacher);
-        if (!pdUpdateRes.success) notes.push('Practice doc access transfer failed: ' + pdUpdateRes.error);
+        practiceDoc = pdUpdateRes.success
+          ? { status: 'success', detail: data.newTeacher + ' now has access' + (pdUpdateRes.removed.length ? '; access removed for ' + pdUpdateRes.removed.join(', ') : '; no old teacher had access') + ' (checked after the change)', url: existingDocLink }
+          : { status: 'failed', detail: pdUpdateRes.error || 'the document sharing could not be updated', url: existingDocLink };
       }
-      _timelineAdd(timeline, 'practice_doc', 'Practice Doc Access Checked', 'success', practiceStarted, existingDocLink ? '' : 'No existing practice doc link found', {
-        'Doc Link': existingDocLink || 'None found',
-        'Access Updated For': existingDocLink ? (data.newTeacher || '—') : '—',
-        'Previous Teacher Removed': existingDocLink ? (data.oldTeacher || '—') : '—'
+      notes.push('Practice doc: ' + practiceDoc.status.toUpperCase() + ' \u2014 ' + practiceDoc.detail);
+      _timelineAdd(timeline, 'practice_doc',
+        practiceDoc.status === 'success' ? 'Practice Doc Access Updated' : practiceDoc.status === 'skipped' ? 'Practice Doc Not Updated (no link)' : 'Practice Doc Access NOT Updated',
+        practiceDoc.status, practiceStarted, practiceDoc.status === 'success' ? '' : practiceDoc.detail, {
+        'Doc Link': existingDocLink || 'None on the deal',
+        'Result': practiceDoc.detail,
+        'New Teacher': data.newTeacher || '\u2014'
       });
-    } catch(pde) {
+    } catch (pde) {
       Logger.log('[sendMigrationEmail] Practice doc transfer error: ' + pde.message);
-      notes.push('Practice doc access transfer error: ' + pde.message);
-      _timelineAdd(timeline, 'practice_doc', 'Practice Doc Access Checked', 'failed', practiceStarted, pde.message, {
-        'Error': pde.message
-      });
+      practiceDoc = { status: 'failed', detail: pde.message, url: practiceDoc.url || '' };
+      notes.push('Practice doc: FAILED \u2014 ' + pde.message);
+      _timelineAdd(timeline, 'practice_doc', 'Practice Doc Access NOT Updated', 'failed', practiceStarted, pde.message, { 'Error': pde.message });
     }
 
     _migStopIfCancelled(data, 'the teacher emails');
@@ -598,16 +622,20 @@ function sendMigrationEmail(data, attachments = []) {
 
         const finalClsEmailForCC = findClsEmailByManagerName(data.clsManager);
 
-        const newTeacherResult = _timelineStep(timeline, 'teacher_email', 'Teacher Email Sent', function() {
-          return sendTrackedEmail({
-            to: newTeacherInfo.email,
-            cc: finalClsEmailForCC,
-            subject: `Migration Notice - ${data.learner} Assigned`,
-            htmlBody: getNewTeacherEmailHTML(enrichedData, data.newTeacherComments || ''),
-            jlid: data.jlid,
-            attachments: attachments
+        let newTeacherResult;
+        try {
+          newTeacherResult = _timelineStep(timeline, 'teacher_email', 'Teacher Email Sent', function() {
+            return sendTrackedEmail({
+              to: newTeacherInfo.email,
+              cc: finalClsEmailForCC,
+              subject: `Migration Notice - ${data.learner} Assigned`,
+              htmlBody: getNewTeacherEmailHTML(enrichedData, data.newTeacherComments || ''),
+              jlid: data.jlid,
+              attachments: attachments
+            });
           });
-        });
+        } catch (nte) { _dlv('Email', newTeacherInfo.email, 'failed', nte.message, 'New teacher (' + data.newTeacher + ')'); throw nte; }
+        _dlv('Email', newTeacherInfo.email, 'sent', '', 'New teacher (' + data.newTeacher + ')');
         timeline[timeline.length - 1].meta = {
           'To': newTeacherInfo.email,
           'Teacher': data.newTeacher || '—',
@@ -679,9 +707,11 @@ function sendMigrationEmail(data, attachments = []) {
               'CC': finalClsEmailForCC || 'None'
             };
             notes.push("Old Teacher Email Sent.");
+            _dlv('Email', oldTeacherInfo.email, 'sent', '', 'Old teacher (' + data.oldTeacher + ')');
            } catch(e) {
              Logger.log("Old Teacher Email Failed: " + e.message);
              notes.push("Old Teacher Email Failed.");
+             _dlv('Email', oldTeacherInfo.email, 'failed', e.message, 'Old teacher (' + data.oldTeacher + ')');
            }
         } else if (data.oldTeacher) {
            notes.push("Old Teacher Email Skipped (Invalid Email/Not Found).");
@@ -753,13 +783,16 @@ function sendMigrationEmail(data, attachments = []) {
             if (watiRes.success) {
               watiSentCount++;
               notes.push(`WATI Sent → ${phone} (${templateId})`);
+              _dlv('WhatsApp', phone, 'sent', '', 'Parent');
             } else {
               failedTargets.push({ phone, reason: watiRes.message });
               notes.push(`WATI Failed → ${phone}: ${watiRes.message}`);
+              _dlv('WhatsApp', phone, 'failed', watiRes.message, 'Parent');
             }
           } catch(we) {
             failedTargets.push({ phone, reason: we.message });
             notes.push(`WATI Error → ${phone}: ${we.message}`);
+            _dlv('WhatsApp', phone, 'failed', we.message, 'Parent');
           }
         });
 
@@ -785,6 +818,7 @@ function sendMigrationEmail(data, attachments = []) {
       } catch(e) {
         watiSuccess = false;
         watiErrorMessage = e.message.substring(0, 200);
+        if (!deliveries.some(function(d) { return d.channel === 'WhatsApp'; })) _dlv('WhatsApp', '(no number reached)', 'failed', watiErrorMessage, 'Parent');
         Logger.log("WATI Block Error: " + e.message);
         notes.push("WATI Error: " + watiErrorMessage);
         _timelineAdd(timeline, 'parent_whatsapp', 'Parent WhatsApp Failed', 'failed', whatsappStarted, watiErrorMessage, { 'Error': watiErrorMessage });
@@ -802,6 +836,10 @@ function sendMigrationEmail(data, attachments = []) {
       var parentEmailStarted = new Date().getTime();
       try {
         var emailRes = sendMigrationParentFallbackEmail(data.jlid, data, data.performedBy, data.parentEmailTargets || []);
+        (emailRes.sentTo || data.parentEmailTargets || []).forEach(function(addr) {
+          _dlv('Email', addr, emailRes.success ? 'sent' : 'failed', emailRes.success ? '' : (emailRes.message || ''), 'Parent');
+        });
+        if (!emailRes.success && !(emailRes.sentTo || data.parentEmailTargets || []).length) _dlv('Email', '(no parent email found)', 'failed', emailRes.message || '', 'Parent');
         if (emailRes.success) {
           notes.push('Parent Email Sent (TID: ' + emailRes.trackingId + ')');
           _timelineAdd(timeline, 'parent_email', 'Parent Email Sent', 'success', parentEmailStarted, '', {
@@ -815,6 +853,7 @@ function sendMigrationEmail(data, attachments = []) {
       } catch(pe) {
         Logger.log('[sendMigrationEmail] Parent email failed: ' + pe.message);
         notes.push('Parent Email Failed: ' + pe.message);
+        (data.parentEmailTargets || []).forEach(function(addr) { _dlv('Email', addr, 'failed', pe.message, 'Parent'); });
         _timelineAdd(timeline, 'parent_email', 'Parent Email Failed', 'failed', parentEmailStarted, pe.message, { 'Error': pe.message });
       }
     }
@@ -937,8 +976,9 @@ function sendMigrationEmail(data, attachments = []) {
       }
     }
 
+    _finishDeliveries();
     if (watiSuccess) {
-        return { success: true, message: 'Migration process completed successfully.', watiError: false, timeline: timeline };
+        return { success: true, message: 'Migration process completed successfully.', watiError: false, timeline: timeline, deliveries: deliveries, practiceDoc: practiceDoc };
     } else {
         return {
           success: true,
@@ -950,7 +990,9 @@ function sendMigrationEmail(data, attachments = []) {
           newTeacher: data.newTeacher || '',
           course: data.course || '',
           jlid: data.jlid || '',
-          timeline: timeline
+          timeline: timeline,
+          deliveries: deliveries,
+          practiceDoc: practiceDoc
         };
     }
 
@@ -960,12 +1002,14 @@ function sendMigrationEmail(data, attachments = []) {
       finalStatus = 'Cancelled';
       notes.push('Stopped by the user before ' + (error.nextStep || 'the next step') + (doneSteps.length ? '. Already done: ' + doneSteps.join(', ') : '. Nothing had been sent yet'));
       Logger.log('[Migration] stopped by the user before ' + (error.nextStep || '?'));
-      return { success: false, cancelled: true, timeline: timeline,
+      try { _finishDeliveries(); } catch (fe3) {}
+      return { success: false, cancelled: true, timeline: timeline, deliveries: deliveries, practiceDoc: practiceDoc,
         message: 'Migration stopped before ' + (error.nextStep || 'the next step') + '.' + (doneSteps.length ? ' Already done: ' + doneSteps.join(', ') + '.' : ' Nothing had been sent yet.') };
     }
     Logger.log(`Error in Migration Process: ${error.message}`);
     notes.push(`Critical Error: ${error.message}`);
-    return { success: false, message: `Failed: ${error.message}`, timeline: timeline };
+    try { _finishDeliveries(); } catch (fe2) {}
+    return { success: false, message: `Failed: ${error.message}`, timeline: timeline, deliveries: deliveries, practiceDoc: practiceDoc };
   } finally {
     try { if (data && data._runId) CacheService.getScriptCache().remove('MIG_CANCEL_' + data._runId); } catch (ce) {}
     // Include performedBy (actual username) so Impact Score is attributed correctly
@@ -1225,7 +1269,7 @@ function sendMigrationParentFallbackEmail(jlid, migrationContext, performedBy, e
       'Parent email (' + toAddress + '). TID: ' + sendResult.trackingId,
       migrationContext.reasonOfMigration || '', performedBy || '');
 
-    return { success: true, message: 'Parent notified via email.', trackingId: sendResult.trackingId };
+    return { success: true, message: 'Parent notified via email.', trackingId: sendResult.trackingId, sentTo: toList };
   } catch(e) {
     Logger.log('[sendMigrationParentFallbackEmail] Error: ' + e.message);
     return { success: false, message: e.message };

@@ -268,7 +268,7 @@ function _getClassBookingLogSheet() {
 function _logBooking(jlid, learnerName, teacherName, courseName, booked, numEvents, startDate, gmtTimezoneLabel, performedBy, classLink, title, masterEventIds, teacherEventIds) {
   try {
     var sheet = _getClassBookingLogSheet();
-    var sessionStr = booked.map(function(b) { return b.day + ' ' + b.time + (b.count ? ' (x' + b.count + ')' : ''); }).join(', ');
+    var sessionStr = booked.map(function(b) { return b.day + ' ' + b.time + (b.count ? ' (x' + b.count + ')' : '') + (_everyLabel(b.every) ? ' ' + _everyLabel(b.every) : ''); }).join(', ');
     sheet.appendRow([
       new Date(),
       jlid || '',
@@ -289,6 +289,25 @@ function _logBooking(jlid, learnerName, teacherName, courseName, booked, numEven
   } catch(e) {
     Logger.log('[_logBooking] Failed to write booking log: ' + e.message);
   }
+}
+
+// How often a booked class repeats. every: 'weekly' (default) | '2w' (every 2 weeks) | '4w' (every 4 weeks) | 'monthly' (same weekday of the
+// month, like Google Calendar's "Monthly on the 2nd Tuesday"). occDate = the first class date (UTC midnight), count = total occurrences.
+function _recurrenceRule(every, count, occDate) {
+  var n = Math.max(1, parseInt(count, 10) || 1);
+  var e = String(every || 'weekly').toLowerCase();
+  if (e === '2w' || e === 'biweekly') return 'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=' + n;
+  if (e === '4w') return 'RRULE:FREQ=WEEKLY;INTERVAL=4;COUNT=' + n;
+  if (e === 'monthly' && occDate) {
+    var nth = Math.ceil(occDate.getUTCDate() / 7);
+    var dow = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][occDate.getUTCDay()];
+    return 'RRULE:FREQ=MONTHLY;BYDAY=' + (nth >= 5 ? '-1' : String(nth)) + dow + ';COUNT=' + n;
+  }
+  return 'RRULE:FREQ=WEEKLY;COUNT=' + n;
+}
+function _everyLabel(every) {
+  var e = String(every || 'weekly').toLowerCase();
+  return e === '2w' ? 'every 2 weeks' : e === '4w' ? 'every 4 weeks' : e === 'monthly' ? 'monthly' : '';
 }
 
 function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions, courseName, startDate, gmtTimezoneLabel, numEvents, extraEmails, performedBy, classLink, jetGuideName, eventDescription, migrationPrefix) {
@@ -371,7 +390,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
         summary: title,
         start:   { dateTime: startLocal, timeZone: iana },
         end:     { dateTime: endLocal,   timeZone: iana },
-        recurrence: ['RRULE:FREQ=WEEKLY;COUNT=' + sessCount],
+        recurrence: [_recurrenceRule(sess.every, sessCount, occDate)],
         attendees: attendees,
         guestsCanSeeOtherGuests: false,
         guestsCanInviteOthers: false,
@@ -435,7 +454,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
             summary: title,
             start:   { dateTime: startLocal, timeZone: iana },
             end:     { dateTime: endLocal,   timeZone: iana },
-            recurrence: ['RRULE:FREQ=WEEKLY;COUNT=' + sessCount],
+            recurrence: [_recurrenceRule(sess.every, sessCount, occDate)],
             sendUpdates: 'none'
           };
           if (descParts.length) teacherBody.description = descParts.join('\n\n');
@@ -450,7 +469,7 @@ function bookClassesWithNewTeacher(jlid, learnerName, teacherName, classSessions
       }
 
       actualTotal += sessCount;
-      booked.push({ day: sess.day, time: sess.time, start: startLocal, end: endLocal, timezone: iana, count: sessCount });
+      booked.push({ day: sess.day, time: sess.time, start: startLocal, end: endLocal, timezone: iana, count: sessCount, every: sess.every || 'weekly' });
     });
 
     if (!booked.length) return { success: false, message: 'No valid sessions could be parsed.' };

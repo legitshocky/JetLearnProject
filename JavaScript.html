@@ -960,7 +960,7 @@ function createClassSessionGroup(isInitial, uniquePrefix) {
 
       if (uniquePrefix === 'migration' || uniquePrefix === 'bookClasses') {
           // Timezone is now universal (one field above sessions) — no per-session TZ
-          gridStyle = "grid-template-columns: 1.3fr 0.7fr 0.7fr 0.8fr auto;";
+          gridStyle = "grid-template-columns: 1.3fr 0.7fr 0.7fr 0.8fr 1.2fr auto;";
       }
 
       sessionGroup.innerHTML = '<div class="form-grid" style="display: grid; ' + gridStyle + ' gap: 0.5rem; align-items: flex-end;">'
@@ -968,13 +968,14 @@ function createClassSessionGroup(isInitial, uniquePrefix) {
           + '<div class="form-group" style="margin-bottom:0;"><select id="hour-' + sessionId + '" class="form-control class-hour-select" style="height:42px;" required>' + hourOptions + '<\/select><\/div>'
           + '<div class="form-group" style="margin-bottom:0;"><select id="minute-' + sessionId + '" class="form-control class-minute-select" style="height:42px;" required>' + minuteOptions + '<\/select><\/div>'
           + '<div class="form-group" style="margin-bottom:0;"><select id="meridiem-' + sessionId + '" class="form-control class-meridiem-select" style="height:42px;" required>' + meridiemOptions + '<\/select><\/div>'
+          + ((uniquePrefix === 'migration' || uniquePrefix === 'bookClasses') ? '<div class="form-group" style="margin-bottom:0;"><select class="form-control class-repeat-select" style="height:42px;" title="How often this class repeats"><option value="weekly">Weekly<\/option><option value="2w">Every 2 weeks<\/option><option value="4w">Every 4 weeks<\/option><option value="monthly">Monthly<\/option><\/select><\/div>' : '')
           + timezoneFieldHtml
           + '<div class="form-group" style="margin-bottom:0;">' + (!isInitial ? '<button type="button" class="btn btn-danger remove-session-btn" style="height:42px; padding:0 10px;"><i class="fas fa-trash"><\/i><\/button>' : '') + '<\/div>'
           + '<\/div>';
 
       const removeBtn = sessionGroup.querySelector('.remove-session-btn');
       if (removeBtn) {
-          removeBtn.addEventListener('click', (e) => e.target.closest('.class-session-group').remove());
+          removeBtn.addEventListener('click', (e) => { e.target.closest('.class-session-group').remove(); if (typeof _autoStartDate === 'function') { try { _autoStartDate(); } catch (er) {} } });
       }
 
       // CET preview element
@@ -996,7 +997,213 @@ function createClassSessionGroup(isInitial, uniquePrefix) {
       return sessionGroup;
     }
 
+// ── Migration form helpers: auto start date, auto migration type, add contacts, chat-link check ────────────────────────────────
+// Next class date on or after `from` (today counts) among the chosen weekdays, as YYYY-MM-DD. Used for the auto start date.
+function _nextClassDateISO(dayNames, from) {
+  var IDX = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
+  var base = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  var best = null;
+  (dayNames || []).forEach(function(n) {
+    if (IDX[n] === undefined) return;
+    var diff = (IDX[n] - base.getDay() + 7) % 7;
+    if (best === null || diff < best) best = diff;
+  });
+  if (best === null) return '';
+  var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + best);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// Start date follows the class days (nearest upcoming one, today included) until someone sets the date by hand.
+function _autoStartDate() {
+  if (typeof startDateInput === 'undefined' || !startDateInput || startDateInput.dataset.manual === '1') return;
+  var days = Array.from(document.querySelectorAll('#classSessionsContainer .class-day-select')).map(function(s) { return s.value; }).filter(Boolean);
+  var iso = _nextClassDateISO(days, new Date());
+  if (iso && startDateInput.value !== iso) startDateInput.value = iso;
+}
+if (typeof startDateInput !== 'undefined' && startDateInput) {
+  startDateInput.addEventListener('input', function(e) { if (e.isTrusted) startDateInput.dataset.manual = '1'; });
+}
+
+// Course-change migrations (CCTC, course change after PRM) are New Assignments; everything else stays Mid-Course, until someone picks by hand.
+window._migTypeManual = false;
+function _syncMigrationType() {
+  if (window._migTypeManual) return;
+  var sel = document.getElementById('reasonOfMigration');
+  var r = String((sel && sel.value) || '').toLowerCase();
+  if (!r) return;
+  var isCourseChange = r.indexOf('course change') !== -1;
+  var el = document.getElementById(isCourseChange ? 'newAssignment' : 'midCourse');
+  if (el && !el.checked) el.checked = true;
+  var note = document.getElementById('migTypeAutoNote');
+  if (note) note.textContent = isCourseChange ? 'Set to New Assignment automatically because the reason is a course change. Click Mid-Course to change it.' : '';
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var rs = document.getElementById('reasonOfMigration');
+  if (rs) rs.addEventListener('change', _syncMigrationType);
+  document.querySelectorAll('input[name="migrationType"]').forEach(function(r) {
+    r.addEventListener('click', function(e) {
+      if (!e.isTrusted) return;
+      window._migTypeManual = true;
+      var note = document.getElementById('migTypeAutoNote'); if (note) note.textContent = '';
+    });
+  });
+});
+
+// Add a phone number / email that is missing from HubSpot, for THIS migration only (not saved to HubSpot).
+function _migContactRow(kind, value) {
+  var row = document.createElement('label');
+  var isPhone = kind === 'phone';
+  row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.45);cursor:pointer;';
+  row.innerHTML = '<input type="checkbox" name="' + (isPhone ? 'watiContactTarget' : 'emailContactTarget') + '" value="' + escapeHtml(value) + '" checked style="accent-color:#6366f1;width:15px;height:15px;">'
+    + '<i class="fas ' + (isPhone ? 'fa-mobile-alt' : 'fa-envelope') + '" style="color:#d97706;margin-right:5px;"><\/i>'
+    + '<span style="font-size:0.88rem;color:var(--text-primary);">' + escapeHtml(value) + '<\/span>'
+    + '<span style="font-size:0.75rem;color:#d97706;margin-left:auto;">Added by you<\/span>';
+  return row;
+}
+window.migAddContactNumber = function() {
+  var inp = document.getElementById('addWatiNumberInput'), list = document.getElementById('watiContactList');
+  if (!inp || !list) return;
+  var raw = String(inp.value || '').trim();
+  var digits = raw.replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 15) { showToast('error', 'Check the number', 'Enter the full number with country code, e.g. +44 7401 469536.'); return; }
+  var key = digits.slice(-10);
+  var dup = Array.from(list.querySelectorAll('input[name="watiContactTarget"]')).find(function(c) { return c.value.replace(/\D/g, '').slice(-10) === key; });
+  if (dup) { dup.checked = true; inp.value = ''; showToast('info', 'Already in the list', 'That number is already there and is now ticked.'); return; }
+  Array.from(list.children).forEach(function(c) { if (!c.querySelector('input')) c.remove(); });
+  list.appendChild(_migContactRow('phone', '+' + digits));
+  inp.value = '';
+};
+window.migAddContactEmail = function() {
+  var inp = document.getElementById('addParentEmailInput'), list = document.getElementById('emailContactList');
+  if (!inp || !list) return;
+  var v = String(inp.value || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { showToast('error', 'Check the email', 'Enter a valid email address.'); return; }
+  var dup = Array.from(list.querySelectorAll('input[name="emailContactTarget"]')).find(function(c) { return c.value.toLowerCase() === v.toLowerCase(); });
+  if (dup) { dup.checked = true; inp.value = ''; return; }
+  list.appendChild(_migContactRow('email', v));
+  var cb = document.getElementById('sendEmailToParentAlso'); if (cb) cb.checked = true;
+  var grp = document.getElementById('emailContactPickerGroup'); if (grp) grp.style.display = 'block';
+  inp.value = '';
+};
+
+// Does the chat link on the HubSpot deal belong to the numbers we are about to message?
+function _migRenderContactCheck(res) {
+  var box = document.getElementById('migContactCheck');
+  if (!box) return;
+  if (!res || !res.success) { box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Chat-link check unavailable' + (res && res.message ? ': ' + escapeHtml(res.message) : '') + '<\/div>'; return; }
+  var tone = res.level === 'bad' ? { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', ic: 'fa-exclamation-circle', t: 'Chat link does not match' }
+    : res.level === 'warn' ? { bg: '#fffbeb', bd: '#fde68a', fg: '#92400e', ic: 'fa-exclamation-triangle', t: 'Check the chat link' }
+    : { bg: '#f0fdf4', bd: '#bbf7d0', fg: '#166534', ic: 'fa-check-circle', t: 'Chat link matches' };
+  var ST = { match: ['#16a34a', 'Chat link is this number'], differs: ['#dc2626', 'Different chat from the deal link'], nochat: ['#94a3b8', 'No WATI chat yet'], unknown: ['#94a3b8', 'Could not check'], 'has-chat': ['#64748b', 'Has a chat'] };
+  var rows = (res.items || []).map(function(it) {
+    var s = ST[it.status] || ST.unknown;
+    return '<div style="display:flex;gap:8px;align-items:center;font-size:0.8rem;padding:3px 0;"><span style="width:8px;height:8px;border-radius:50%;background:' + s[0] + ';flex:none;"><\/span>'
+      + '<strong>' + escapeHtml(it.number) + '<\/strong><span style="color:#64748b;">' + escapeHtml(it.label || '') + (it.isDealPhone ? ' · deal phone' : '') + '<\/span>'
+      + '<span style="margin-left:auto;color:' + s[0] + ';">' + s[1] + '<\/span><\/div>';
+  }).join('');
+  var issues = (res.issues || []).map(function(t) { return '<div style="font-size:0.8rem;margin-top:4px;">• ' + escapeHtml(t) + '<\/div>'; }).join('');
+  box.innerHTML = '<div style="background:' + tone.bg + ';border:1px solid ' + tone.bd + ';color:' + tone.fg + ';border-radius:8px;padding:9px 12px;margin-top:8px;">'
+    + '<div style="font-weight:700;font-size:0.82rem;"><i class="fas ' + tone.ic + '" style="margin-right:6px;"><\/i>' + tone.t + '<\/div>' + issues
+    + '<div style="margin-top:6px;border-top:1px solid ' + tone.bd + ';padding-top:4px;">' + rows + '<\/div>'
+    + (res.chatLink ? '<div style="font-size:0.72rem;margin-top:6px;word-break:break-all;"><a href="' + escapeHtml(res.chatLink) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">Open the chat link on the deal<\/a><\/div>' : '')
+    + '<\/div>';
+}
+function _migCheckContacts(jlid) {
+  var box = document.getElementById('migContactCheck');
+  if (!box || !jlid) return;
+  box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;margin-top:8px;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"><\/i>Checking the chat link against the numbers\u2026<\/div>';
+  google.script.run
+    .withSuccessHandler(_migRenderContactCheck)
+    .withFailureHandler(function(e) { _migRenderContactCheck({ success: false, message: (e && e.message) || String(e) }); })
+    .checkContactConsistency(jlid);
+}
+
+// AI reads the ticket / deal text ("one class every 2 weeks", "once a month") and pre-fills how often each class repeats. Never overrides a box you set by hand.
+document.addEventListener('change', function(e) {
+  if (e.isTrusted && e.target && e.target.classList && e.target.classList.contains('class-repeat-select')) e.target.dataset.manual = '1';
+});
+function _migApplyAiSchedule(res) {
+  var groups = Array.from(document.querySelectorAll('#classSessionsContainer .class-session-group'));
+  var applied = [];
+  groups.forEach(function(g) {
+    var dayEl = g.querySelector('.class-day-select'), repEl = g.querySelector('.class-repeat-select');
+    if (!dayEl || !repEl || repEl.dataset.manual === '1' || !dayEl.value) return;
+    var hit = (res.sessions || []).filter(function(s) { return String(s.day).toLowerCase() === dayEl.value.toLowerCase(); })[0];
+    if (hit && hit.every && hit.every !== 'weekly' && repEl.value !== hit.every) { repEl.value = hit.every; applied.push(dayEl.value + ': ' + repEl.options[repEl.selectedIndex].text.toLowerCase()); }
+  });
+  var note = document.getElementById('migAiNote');
+  var cont = document.getElementById('classSessionsContainer');
+  if (!note && cont) { note = document.createElement('div'); note.id = 'migAiNote'; note.style.cssText = 'font-size:0.78rem;margin-top:6px;color:#6366f1;'; cont.parentNode.insertBefore(note, cont.nextSibling); }
+  if (note) note.innerHTML = applied.length
+    ? '<i class="fas fa-magic" style="margin-right:6px;"><\/i>AI set the repeat from the ticket \u2014 ' + escapeHtml(applied.join(', ')) + (res.evidence ? ' (\u201c' + escapeHtml(res.evidence) + '\u201d)' : '') + '. Change it if that is wrong.'
+    : '';
+  return applied.length;
+}
+function _migAiReadSchedule(jlid) {
+  if (!jlid) return;
+  var run = function(tryAgain) {
+    var days = Array.from(document.querySelectorAll('#classSessionsContainer .class-day-select')).map(function(s) { return s.value; }).filter(Boolean);
+    if (!days.length && tryAgain) { setTimeout(function() { run(false); }, 2500); return; }
+    if (!days.length) return;
+    google.script.run
+      .withSuccessHandler(function(res) { if (res && res.success && res.sessions && res.sessions.length) _migApplyAiSchedule(res); })
+      .withFailureHandler(function() {})
+      .aiAnalyseMigrationSchedule(jlid, days);
+  };
+  run(true);
+}
+
+// ── Delivery report: every number and email on the deal, who got the message and who did not ────────────────────────────────
+function _dlvChip(status) {
+  var m = { sent: ['#dcfce7', '#166534', 'Sent'], failed: ['#fee2e2', '#991b1b', 'FAILED'], 'not-sent': ['#fef3c7', '#92400e', 'Not sent'] }[status] || ['#e2e8f0', '#334155', status];
+  return '<span style="background:' + m[0] + ';color:' + m[1] + ';font-weight:700;font-size:0.72rem;padding:2px 8px;border-radius:99px;white-space:nowrap;">' + m[2] + '<\/span>';
+}
+window.showDeliveryReport = function(r) {
+  r = r || {};
+  var rows = r.deliveries || r.rows || [];
+  var old = document.getElementById('deliveryReportModal'); if (old) old.remove();
+  var bad = rows.filter(function(d) { return d.status !== 'sent'; });
+  var group = function(ch, title) {
+    var list = rows.filter(function(d) { return d.channel === ch; });
+    if (!list.length) return '';
+    return '<div style="font-weight:700;font-size:0.82rem;margin:12px 0 4px;">' + title + '<\/div>' + list.map(function(d) {
+      return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:0.84rem;">'
+        + '<span style="flex:1;min-width:0;word-break:break-all;"><strong>' + escapeHtml(d.to) + '<\/strong>' + (d.who ? ' <span style="color:#64748b;">' + escapeHtml(d.who) + '<\/span>' : '')
+        + (d.reason ? '<div style="color:#b45309;font-size:0.76rem;">' + escapeHtml(d.reason) + '<\/div>' : '') + '<\/span>' + _dlvChip(d.status) + '<\/div>';
+    }).join('');
+  };
+  var pdHtml = '';
+  if (r.practiceDoc) {
+    var pdOk = r.practiceDoc.status === 'success';
+    pdHtml = '<div style="margin-top:14px;padding:9px 12px;border-radius:8px;font-size:0.82rem;background:' + (pdOk ? '#f0fdf4' : r.practiceDoc.status === 'skipped' ? '#f8fafc' : '#fef2f2') + ';color:' + (pdOk ? '#166534' : r.practiceDoc.status === 'skipped' ? '#475569' : '#991b1b') + ';">'
+      + '<strong>Practice document:<\/strong> ' + (pdOk ? 'access updated and checked' : r.practiceDoc.status === 'skipped' ? 'not updated' : 'NOT updated') + ' \u2014 ' + escapeHtml(r.practiceDoc.detail || '') + '<\/div>';
+  }
+  var head = !rows.length ? 'No delivery information yet.' : bad.length ? '\u26A0 ' + bad.length + ' of ' + rows.length + ' did NOT get the message' : '\u2705 All ' + rows.length + ' recipients got the message';
+  var modal = document.createElement('div');
+  modal.id = 'deliveryReportModal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:14px;max-width:560px;width:100%;max-height:86vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">'
+    + '<div style="display:flex;align-items:center;gap:10px;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Delivery report' + (r.jlid ? ' \u00B7 ' + escapeHtml(r.jlid) : '') + '<\/div><button type="button" id="dlvClose" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
+    + '<div style="margin-top:6px;font-weight:700;color:' + (bad.length ? '#b91c1c' : '#166534') + ';">' + head + '<\/div>'
+    + (r.when ? '<div style="font-size:0.74rem;color:#64748b;">' + escapeHtml(new Date(r.when).toLocaleString()) + '<\/div>' : '')
+    + group('WhatsApp', 'WhatsApp numbers') + group('Email', 'Emails')
+    + pdHtml
+    + '<div style="margin-top:12px;font-size:0.72rem;color:#64748b;">Email \u201CSent\u201D means the mail server accepted it. WhatsApp \u201CSent\u201D means WATI accepted it. Every run is kept in the Delivery Log sheet.<\/div>'
+    + '<\/div>';
+  modal.addEventListener('click', function(e) { if (e.target === modal || e.target.id === 'dlvClose') modal.remove(); });
+  document.body.appendChild(modal);
+};
+window.migOpenDeliveryReport = function() {
+  var j = (document.getElementById('jlid') || {}).value || '';
+  showLoading('Loading delivery report\u2026');
+  google.script.run
+    .withSuccessHandler(function(r) { hideLoading(); if (r && r.success) showDeliveryReport(r); else showToast('error', 'Delivery report', (r && r.message) || 'Could not load it.'); })
+    .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Delivery report', (e && e.message) || String(e)); })
+    .getDeliveryReport(j.trim());
+};
+
 function _updateSessionGroupCET(sessionGroup, prefix) {
+  if (prefix === 'migration') { try { _autoStartDate(); } catch (e) {} }
   var preview = sessionGroup.querySelector('.session-cet-preview');
   if (!preview) return;
   var tzVal = '';
@@ -2429,7 +2636,8 @@ function updateDashboardReasons(result) {
           const hour = group.querySelector('.class-hour-select').value;
           const minute = group.querySelector('.class-minute-select').value;
           const meridiem = group.querySelector('.class-meridiem-select').value;
-          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem) } : null;
+          const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
       }).filter(Boolean);
       if (classSessions.length === 0) {
           showToast('error', 'Validation Error', 'At least one complete class schedule is required.');
@@ -2551,7 +2759,8 @@ function submitMigrationForm(e) {
           const hour = group.querySelector('.class-hour-select').value;
           const minute = group.querySelector('.class-minute-select').value;
           const meridiem = group.querySelector('.class-meridiem-select').value;
-          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem) } : null;
+          const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
       }).filter(Boolean);
 
       // 3. Capture Intervention Teams
@@ -2562,6 +2771,7 @@ function submitMigrationForm(e) {
       const migTzSel = document.getElementById('migrationTimezone');
       if (migTzSel) selectedTimezone = migTzSel.value || '';
 
+      try { _syncMigrationType(); } catch (e) {}
       // 5. Construct Data Object
       const migrationData = {
           jlid: jlidInput.value.trim(),
@@ -2628,6 +2838,7 @@ function submitMigrationForm(e) {
           google.script.run
             .withSuccessHandler(result => {
               finalizeLoadingTimeline(result, migrationTimelineSteps);
+              if (result && result.deliveries && result.deliveries.length) { try { showDeliveryReport(result); } catch (de) {} }
               if (result && result.cancelled) {
                 // stopped by you: keep the form as it is so nothing is lost
                 showToast('info', 'Migration stopped', result.message || 'Stopped.', 9000);
@@ -2673,9 +2884,10 @@ function submitMigrationForm(e) {
       google.script.run
         .withSuccessHandler(function(res) {
           listEl.innerHTML = '';
-          if (!res || !res.contacts || res.contacts.length === 0) {
-            pickerGroup.style.display = 'none';
-            return;
+          res = res || {};
+          if (!res.contacts || res.contacts.length === 0) {
+            res.contacts = [];
+            listEl.innerHTML = '<div style="color:#d97706;font-size:0.82rem;padding:4px 0;">No phone number found on HubSpot for this learner. Add one below.<\/div>';
           }
           res.contacts.forEach(function(c, idx) {
             var id = 'watiContact_' + idx;
@@ -2687,7 +2899,7 @@ function submitMigrationForm(e) {
             row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;'
               + 'background:' + (isBest ? 'rgba(37,211,102,0.07)' : 'rgba(255,255,255,0.04)') + ';'
               + 'border:1px solid ' + (isBest ? 'rgba(37,211,102,0.25)' : 'rgba(255,255,255,0.1)') + ';cursor:pointer;';
-            row.innerHTML = '<input type="checkbox" name="watiContactTarget" value="' + c.number + '" ' + (isBest ? 'checked' : '')
+            row.innerHTML = '<input type="checkbox" name="watiContactTarget" value="' + c.number + '" checked'
               + ' style="accent-color:#6366f1;width:15px;height:15px;">'
               + typeIcon
               + '<span style="font-size:0.88rem;color:var(--text-primary);font-weight:' + (isBest ? '600' : '400') + ';">'
@@ -2696,6 +2908,8 @@ function submitMigrationForm(e) {
             listEl.appendChild(row);
           });
           pickerGroup.style.display = 'block';
+          _migCheckContacts(jlid);
+          _migAiReadSchedule(jlid);
 
           // ── Populate parent email contact picker ──
           const emailListEl = document.getElementById('emailContactList');
@@ -2707,7 +2921,7 @@ function submitMigrationForm(e) {
               row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;'
                 + 'background:' + (isBest ? 'rgba(99,102,241,0.07)' : 'rgba(255,255,255,0.04)') + ';'
                 + 'border:1px solid ' + (isBest ? 'rgba(99,102,241,0.25)' : 'rgba(255,255,255,0.1)') + ';cursor:pointer;';
-              row.innerHTML = '<input type="checkbox" name="emailContactTarget" value="' + email + '" ' + (isBest ? 'checked' : '')
+              row.innerHTML = '<input type="checkbox" name="emailContactTarget" value="' + email + '" checked'
                 + ' style="accent-color:#6366f1;width:15px;height:15px;">'
                 + '<i class="fas fa-envelope" style="color:#6366f1;margin-right:5px;"><\/i>'
                 + '<span style="font-size:0.88rem;color:var(--text-primary);font-weight:' + (isBest ? '600' : '400') + ';">'
@@ -2715,9 +2929,15 @@ function submitMigrationForm(e) {
                 + (isBest ? '<span style="font-size:0.75rem;color:#6366f1;margin-left:auto;">Primary<\/span>' : '');
               emailListEl.appendChild(row);
             });
+            if ((res.emails || []).length) {
+              var _cbAll = document.getElementById('sendEmailToParentAlso');
+              if (_cbAll) _cbAll.checked = true;
+              var _grpAll = document.getElementById('emailContactPickerGroup');
+              if (_grpAll) _grpAll.style.display = 'block';
+            }
           }
         })
-        .withFailureHandler(function() { pickerGroup.style.display = 'none'; })
+        .withFailureHandler(function() { listEl.innerHTML = '<div style="color:#d97706;font-size:0.82rem;">Could not load the contacts from HubSpot. You can still add a number below.<\/div>'; pickerGroup.style.display = 'block'; })
         .getWatiContactsForJlid(jlid);
     }
 
@@ -2869,6 +3089,9 @@ function submitMigrationForm(e) {
       if (ecpg) ecpg.style.display = 'none';
       const cb = document.getElementById('sendEmailToParentAlso');
       if (cb) cb.checked = false;
+      if (typeof startDateInput !== 'undefined' && startDateInput) delete startDateInput.dataset.manual;
+      window._migTypeManual = false;
+      const _cc = document.getElementById('migContactCheck'); if (_cc) _cc.innerHTML = '';
     }
 
     // ── WATI Failure Banner ────────────────────────────────────────────────────
@@ -3556,7 +3779,8 @@ function collectEmailFormData(emailType) {
             const hour = group.querySelector('.class-hour-select').value;
             const minute = group.querySelector('.class-minute-select').value;
             const meridiem = group.querySelector('.class-meridiem-select').value;
-            return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem) } : null;
+            const every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
+          return (day && hour && minute && meridiem) ? { day, time: (hour) + ":" + (minute) + " " + (meridiem), every: every } : null;
         }).filter(Boolean);
         
         // --- CHANGED SECTION START ---
@@ -8873,6 +9097,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (res && res.success) {
                   _setStatus('<i class="fas fa-check-circle"></i> ' + escapeHtml(res.message || 'Done.'), 'green');
                   finalizeLoadingTimeline(res, autoSteps);
+                  if (res.deliveries && res.deliveries.length) { try { showDeliveryReport(Object.assign({ jlid: jlid }, res)); } catch (de) {} }
                   hideLoading();
                   try {
                     if (typeof rtmRecordDone === 'function') rtmRecordDone(jlid, res.message || 'Migrated', (document.getElementById('learner') || {}).value || '');
@@ -10520,6 +10745,7 @@ function fetchMigrationSpecificData() {
                     if (reasonOfMigrationSelect && data.migrationReason) {
                         addOptionIfNotExists(reasonOfMigrationSelect, data.migrationReason);
                         reasonOfMigrationSelect.value = data.migrationReason;
+                        try { _syncMigrationType(); } catch (e) {}
 
                         // Forces the WATI Template logic + CCTC fields show/hide
                         reasonOfMigrationSelect.dispatchEvent(new Event('change'));
@@ -10968,6 +11194,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.73': [
+      "**Practice Doc tab on Operations**: enter a learner ID and it finds the practice document (the link on the HubSpot deal, or a document with that ID in the practice-doc folder) or creates it, saves the link on the deal, and shows who has access with a Fix access button.",
+      "**Delivery report for every migration**: after a manual or auto migration you see every WhatsApp number and email on the deal and whether it got the message (Sent, FAILED with the reason, or Not sent and why). The same list goes on the HubSpot ticket (auto) and into a new Delivery Log sheet, and the Delivery report button on the form shows the last run for any learner.",
+      "**Everyone on the deal gets it**: the manual form now ticks all numbers and emails by default (untick any you do not want).",
+      "**Practice document is checked, not assumed**: after changing access the document is read back. It says 'updated' only when the new teacher really has access and no old teacher does; no link on the deal shows as 'not updated', and a failure shows the reason, on screen, in the audit notes and on the ticket.",
+      "**AI reads how often a class repeats**: from the ticket and deal text (one class every 2 weeks, every 4 weeks, once a month). Auto migration books it that way and says so on the ticket; the manual form pre-fills the repeat boxes and shows what it relied on. Weekly unless the notes clearly say otherwise, and a box you set by hand is never changed.",
+    ],
+    'V10.72': [
+      "**Auto migration matches the manual one more closely**: the parent message now says 'Ms. / Mr.' before the teacher's name (from the teacher sheet), CLS-approval reasons are logged as CLS interventions, and a WhatsApp chat link on the deal that belongs to none of the deal's numbers now holds the migration for a person's OK before anything is sent.",
+    ],
+    'V10.71': [
+      "**Start date follows the class days**: pick the class day(s) and the Start Date fills in with the nearest upcoming one, today included (Sunday class on a Sunday = today; Wed/Fri on a Sunday = the coming Wednesday). Change the date yourself and it stays.",
+      "**Migration Type sets itself**: reasons that are a course change (Course Change Teacher Change, Course change after PRM) select New Assignment, in the manual form and in auto migration. Click the other option to override.",
+      "**Classes can repeat less often**: each class row has Weekly / Every 2 weeks / Every 4 weeks / Monthly (same weekday of the month, like Google Calendar) when booking classes with the new teacher.",
+      "**Auto migration messages every contact**: all WhatsApp numbers on the deal's contacts (de-duplicated), not just one. In the form you can Add a missing phone number or email for the migration.",
+      "**Chat-link check**: under the WhatsApp contacts a panel tells you if the chat link on the HubSpot deal belongs to one of the deal's numbers, which number it is, and if it points to a different chat or an old contact.",
+    ],
     'V10.70': [
       "**Parent onboarding email polished**: real values on the app preview card, no blank or duplicated rows (Zoom/practice links, sessions, dates, teacher), better dark-mode colours.",
     ],
@@ -14202,7 +14445,7 @@ function rtmRunOne(jlid, btn) {
         .withSuccessHandler(function(res) {
           stopPoll(true);
           rtmSetResult(row, res); rtmRender();
-          if (res && res.success) showToast('success', 'Migration done', (row.learner || jlid) + ' — ' + (res.message || 'Executed.'));
+          if (res && res.success) { showToast('success', 'Migration done', (row.learner || jlid) + ' — ' + (res.message || 'Executed.')); if (res.deliveries && res.deliveries.length) { try { showDeliveryReport(Object.assign({ jlid: jlid }, res)); } catch (de) {} } }
           else showToast('error', 'Not completed', (res && res.message) || 'Unknown error');
           setTimeout(function() { rtmLoad(true); }, 2500);
         })
@@ -15339,7 +15582,8 @@ document.addEventListener('DOMContentLoaded', function() {
       var hour = group.querySelector('.class-hour-select').value;
       var minute = group.querySelector('.class-minute-select').value;
       var meridiem = group.querySelector('.class-meridiem-select').value;
-      return (day && hour && minute && meridiem) ? { day: day, time: hour + ':' + minute + ' ' + meridiem } : null;
+      var every = (group.querySelector('.class-repeat-select') || {}).value || 'weekly';
+      return (day && hour && minute && meridiem) ? { day: day, time: hour + ':' + minute + ' ' + meridiem, every: every } : null;
     }).filter(Boolean);
 
     var extraEmails = Array.from(document.querySelectorAll('input[name="emailContactTarget"]:checked')).map(function(cb) { return cb.value; }).filter(Boolean);
@@ -21518,12 +21762,74 @@ function renderCLSQueue() {
 // Kit Order Log + Scratch Credentials Generator
 // ════════════════════════════════════════════════════════════════════
 
+// ── Practice Doc tab: find the learner's practice document, or create it ───────────────────────────────────────────────────
+function _pdRender(r, busyMsg) {
+  var box = document.getElementById('pdResult');
+  if (!box) return;
+  if (busyMsg) { box.innerHTML = '<div style="color:#64748b;font-size:0.86rem;"><i class="fas fa-spinner fa-spin" style="margin-right:8px;"><\/i>' + escapeHtml(busyMsg) + '<\/div>'; return; }
+  if (!r || !r.success) { box.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:12px 14px;font-size:0.86rem;">' + escapeHtml((r && r.message) || 'Something went wrong.') + '<\/div>'; return; }
+  var tone = r.status === 'not-found' ? ['#fffbeb', '#fde68a', '#92400e', 'fa-question-circle', 'No practice document found']
+    : r.status === 'created' ? ['#eff6ff', '#bfdbfe', '#1e40af', 'fa-plus-circle', 'New practice document created']
+    : ['#f0fdf4', '#bbf7d0', '#166534', 'fa-check-circle', 'Practice document found'];
+  var a = r.access || null;
+  var line = function(ok, text) { return '<div style="display:flex;gap:8px;font-size:0.84rem;padding:3px 0;"><span style="color:' + (ok ? '#16a34a' : '#dc2626') + ';font-weight:800;width:16px;">' + (ok ? '\u2713' : '\u2717') + '<\/span><span>' + text + '<\/span><\/div>'; };
+  var h = '<div style="border:1px solid ' + tone[1] + ';background:' + tone[0] + ';color:' + tone[2] + ';border-radius:12px;padding:14px 16px;">'
+    + '<div style="font-weight:800;"><i class="fas ' + tone[3] + '" style="margin-right:8px;"><\/i>' + tone[4] + '<\/div>'
+    + '<div style="font-size:0.82rem;margin-top:4px;">' + escapeHtml(r.learner || '') + ' \u00B7 ' + escapeHtml(r.jlid) + (r.teacher ? ' \u00B7 Teacher: ' + escapeHtml(r.teacher) : '') + '<\/div>';
+  if (r.url) {
+    h += '<div style="margin-top:10px;font-size:0.84rem;word-break:break-all;"><strong>' + escapeHtml(r.name || 'Practice document') + '<\/strong><\/div>'
+      + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">'
+      + '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener" class="btn btn-sm" style="background:#6366f1;color:#fff;border:none;text-decoration:none;"><i class="fas fa-external-link-alt"><\/i> Open document<\/a>'
+      + '<button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(\'' + escapeHtml(r.url) + '\').then(function(){showToast(\'success\',\'Copied\',\'Link copied.\');})"><i class="fas fa-copy"><\/i> Copy link<\/button><\/div>';
+  }
+  h += '<\/div>';
+  if (r.status === 'not-found') {
+    h += '<div style="margin-top:12px;"><button type="button" class="btn btn-sm" style="background:#6366f1;color:#fff;border:none;" onclick="pdFindOrCreate(true)"><i class="fas fa-plus"><\/i> Create it now<\/button><\/div>';
+  }
+  if (a) {
+    h += '<div style="margin-top:14px;"><div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">Checked just now<\/div>'
+      + line(r.hubspotLinked !== false, r.hubspotLinked === false ? 'The link is <strong>not</strong> saved on the HubSpot deal' : 'Link is on the HubSpot deal')
+      + (r.teacherEmail ? line(a.teacherHasAccess, a.teacherHasAccess ? escapeHtml(r.teacher) + ' (' + escapeHtml(r.teacherEmail) + ') has access' : escapeHtml(r.teacher) + ' does <strong>not</strong> have access') : line(false, 'No teacher email, nobody was given teacher access'))
+      + line(a.oldTeachers.length === 0, a.oldTeachers.length ? 'Old teacher(s) still have access: ' + escapeHtml(a.oldTeachers.join(', ')) : 'No old teacher has access')
+      + line(a.parentHasAccess, a.parentHasAccess ? 'Parent (' + escapeHtml(r.parentEmail) + ') can comment' : 'Parent is not shared on it' + (r.parentEmail ? ' (' + escapeHtml(r.parentEmail) + ')' : ''))
+      + line(a.supportHasAccess, a.supportHasAccess ? 'support@ has access' : 'support@ does not have access')
+      + '<\/div>';
+    if (!a.teacherHasAccess || a.oldTeachers.length) {
+      h += '<div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="pdFixAccess()"><i class="fas fa-user-lock"><\/i> Fix access for ' + escapeHtml(r.teacher || 'the current teacher') + '<\/button><\/div>';
+    }
+  }
+  if (r.fix) h += '<div style="margin-top:10px;font-size:0.82rem;color:' + (r.fix.success ? '#166534' : '#991b1b') + ';">' + (r.fix.success ? '\u2713 Access updated and checked.' : '\u2717 Could not fully fix it: ' + escapeHtml(r.fix.error)) + '<\/div>';
+  (r.notes || []).forEach(function(n) { h += '<div style="margin-top:8px;font-size:0.8rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 10px;">' + escapeHtml(n) + '<\/div>'; });
+  box.innerHTML = h;
+}
+function pdFindOrCreate(forceCreate) {
+  var j = ((document.getElementById('pdJlid') || {}).value || '').trim();
+  if (!j) { showToast('error', 'Learner ID', 'Enter a learner ID first.'); return; }
+  var create = forceCreate === true || (document.getElementById('pdCreate') || {}).checked !== false;
+  var share = (document.getElementById('pdShareParent') || {}).checked !== false;
+  var btn = document.getElementById('pdGoBtn'); if (btn) btn.disabled = true;
+  _pdRender(null, create ? 'Looking for the practice document (creating it if there is none)\u2026' : 'Looking for the practice document\u2026');
+  google.script.run
+    .withSuccessHandler(function(r) { if (btn) btn.disabled = false; _pdRender(r); })
+    .withFailureHandler(function(e) { if (btn) btn.disabled = false; _pdRender({ success: false, message: (e && e.message) || String(e) }); })
+    .practiceDocFindOrCreate(j, { createIfMissing: create, shareWithParent: share });
+}
+function pdFixAccess() {
+  var j = ((document.getElementById('pdJlid') || {}).value || '').trim();
+  if (!j) return;
+  _pdRender(null, 'Updating who has access and checking it\u2026');
+  google.script.run
+    .withSuccessHandler(function(r) { _pdRender(r); })
+    .withFailureHandler(function(e) { _pdRender({ success: false, message: (e && e.message) || String(e) }); })
+    .practiceDocFixAccess(j);
+}
+
 function switchOpsTab(tabId) {
   // Hide all tab content panels
   document.querySelectorAll('.ops-tab-content').forEach(function(el) { el.style.display = 'none'; });
 
   // Update pill tab button styles
-  var tabMap = { opsKitOrder: 'opsTabKitOrder', opsCredentials: 'opsTabCredentials', opsTaskQueue: 'opsTabTaskQueue', opsOnboarding: 'opsTabOnboarding' };
+  var tabMap = { opsKitOrder: 'opsTabKitOrder', opsCredentials: 'opsTabCredentials', opsTaskQueue: 'opsTabTaskQueue', opsOnboarding: 'opsTabOnboarding', opsPracticeDoc: 'opsTabPracticeDoc' };
   Object.keys(tabMap).forEach(function(contentId) {
     var btnEl = document.getElementById(tabMap[contentId]);
     if (!btnEl) return;

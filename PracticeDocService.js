@@ -20,15 +20,13 @@ function _pdSubject(jlid) {
 // Removes any previous teacher editors (by cross-referencing Teacher Data sheet),
 // adds the new teacher. Keeps support@ and parent commenter untouched.
 function _updateExistingPracticeDocTeacher(docUrl, newTeacherName) {
+  // Returns a report that is only success:true when the doc has been RE-READ and the new teacher really has access and no old teacher does.
+  var rep = { success: false, url: docUrl, teacherEmail: '', newTeacherHasAccess: false, removed: [], stillHasAccess: [], error: '' };
   try {
     var match = String(docUrl || '').match(/\/d\/([a-zA-Z0-9_-]+)/);
-    if (!match) {
-      Logger.log('[PracticeDoc] _updateExistingPracticeDocTeacher: cannot extract file ID from: ' + docUrl);
-      return { success: false, error: 'Cannot extract file ID from URL' };
-    }
+    if (!match) { rep.error = 'The practice document link is not a Google Doc link'; return rep; }
     var file = DriveApp.getFileById(match[1]);
 
-    // Build set of all known teacher emails from Teacher Data sheet
     var allTeacherEmails = {};
     try {
       var tdData = _getCachedSheetData(CONFIG.SHEETS.TEACHER_DATA);
@@ -36,35 +34,48 @@ function _updateExistingPracticeDocTeacher(docUrl, newTeacherName) {
         var em = String(tdData[i][8] || '').trim().toLowerCase();
         if (em) allTeacherEmails[em] = true;
       }
-    } catch(te) { Logger.log('[PracticeDoc] Teacher email lookup error: ' + te.message); }
+    } catch (te) { Logger.log('[PracticeDoc] Teacher email lookup error: ' + te.message); }
 
     var newTeacherEmail = _pdTeacherEmail(newTeacherName);
-    var newEmailLow     = (newTeacherEmail || '').toLowerCase();
+    var newEmailLow = (newTeacherEmail || '').toLowerCase();
+    rep.teacherEmail = newTeacherEmail || '';
+    if (!newEmailLow) { rep.error = 'The new teacher (' + newTeacherName + ') has no email in the teacher sheet, so nobody was given access'; return rep; }
+    var supportLow = PD_SUPPORT_EMAIL.toLowerCase();
 
-    // Remove any current editor who is a known teacher but NOT the new teacher
-    var editors = file.getEditors();
-    editors.forEach(function(ed) {
-      var em = ed.getEmail().toLowerCase();
-      if (em === PD_SUPPORT_EMAIL.toLowerCase()) return; // always keep support
-      if (em === newEmailLow) return;                    // keep new teacher
-      if (allTeacherEmails[em]) {
-        file.removeEditor(ed.getEmail());
-        Logger.log('[PracticeDoc] Removed old teacher: ' + em);
-      }
+    // 1. give the new teacher access FIRST, so the doc is never left without a teacher
+    try { file.addEditor(newTeacherEmail); }
+    catch (ae) { rep.error = 'Could not give ' + newTeacherEmail + ' access: ' + ae.message; return rep; }
+
+    // 2. take access away from old teachers (anyone in the teacher sheet who is not the new teacher), as editor, commenter or viewer
+    var isOld = function(email) { var e = String(email || '').toLowerCase(); return e && e !== newEmailLow && e !== supportLow && allTeacherEmails[e]; };
+    var removeErr = [];
+    file.getEditors().forEach(function(ed) {
+      if (!isOld(ed.getEmail())) return;
+      try { file.removeEditor(ed.getEmail()); rep.removed.push(ed.getEmail()); } catch (re) { removeErr.push(ed.getEmail() + ' (' + re.message + ')'); }
+    });
+    file.getViewers().forEach(function(v) {
+      if (!isOld(v.getEmail())) return;
+      try { file.removeViewer(v.getEmail()); } catch (re) { removeErr.push(v.getEmail() + ' (' + re.message + ')'); }
+      try { file.removeCommenter(v.getEmail()); } catch (re2) {}
+      rep.removed.push(v.getEmail());
     });
 
-    // Add new teacher as editor
-    if (newTeacherEmail) {
-      file.addEditor(newTeacherEmail);
-      Logger.log('[PracticeDoc] Added new teacher: ' + newTeacherEmail + ' to existing doc');
-    } else {
-      Logger.log('[PracticeDoc] New teacher "' + newTeacherName + '" not found in sheet — skipped editor update');
-    }
-
-    return { success: true, url: docUrl, teacherEmail: newTeacherEmail };
-  } catch(e) {
+    // 3. verify: read the sharing back
+    var owner = ''; try { owner = file.getOwner() ? file.getOwner().getEmail().toLowerCase() : ''; } catch (oe) {}
+    var editorsNow = file.getEditors().map(function(e) { return e.getEmail().toLowerCase(); });
+    var viewersNow = file.getViewers().map(function(e) { return e.getEmail().toLowerCase(); });
+    rep.newTeacherHasAccess = editorsNow.indexOf(newEmailLow) !== -1 || owner === newEmailLow;
+    var everyone = editorsNow.concat(viewersNow, owner ? [owner] : []);
+    var seen = {};
+    everyone.forEach(function(e) { if (isOld(e) && !seen[e]) { seen[e] = true; rep.stillHasAccess.push(e); } });
+    rep.success = rep.newTeacherHasAccess && rep.stillHasAccess.length === 0;
+    if (!rep.newTeacherHasAccess) rep.error = newTeacherEmail + ' still does not have access after the update';
+    else if (rep.stillHasAccess.length) rep.error = 'Old teacher still has access: ' + rep.stillHasAccess.join(', ') + (removeErr.length ? ' (could not remove: ' + removeErr.join('; ') + ')' : '');
+    return rep;
+  } catch (e) {
     Logger.log('[PracticeDoc] _updateExistingPracticeDocTeacher ERROR: ' + e.message);
-    return { success: false, error: e.message, url: docUrl };
+    rep.error = e.message;
+    return rep;
   }
 }
 

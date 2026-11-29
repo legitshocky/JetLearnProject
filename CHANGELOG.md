@@ -1,6 +1,30 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-08] — Delivery report, verified practice-doc update, Practice Doc tab (V10.73)
+- `PracticeDocFinder.js` (new): `practiceDocFindOrCreate(jlid, {createIfMissing, shareWithParent})`, `practiceDocFixAccess(jlid)`, `_pdInspect`. Operations page: new "Practice Doc" tab (`Index.html`, `pdFindOrCreate` / `pdFixAccess` in `JavaScript.html`).
+- `DeliveryLogService.js` (new): `_dlAddNotSent`, `_formatDeliveryNote`, `_logDeliveries` (sheet "Delivery Log" in the audit spreadsheet), `getDeliveryReport(jlid)` (latest run, or all problems of the last 7 days).
+- `EmailService.js` `sendMigrationEmail`: per-recipient `deliveries` (WhatsApp per number, parent emails per address, new/old teacher emails, plus every other contact on the deal as `not-sent` with the reason) returned to the caller, written to the audit notes and the Delivery Log; `sendMigrationParentFallbackEmail` returns `sentTo`.
+- `PracticeDocService.js` `_updateExistingPracticeDocTeacher`: adds the new teacher first, removes old teachers (editor/commenter/viewer), re-reads the sharing and only reports `success` when the new teacher has access and no old teacher does. `sendMigrationEmail` timeline/notes use `practiceDoc.status` (`success` / `skipped` (no link) / `failed`).
+- `MigrationAutomationService.js`: delivery + practice-doc lines on the HubSpot ticket note; result carries `deliveries`/`practiceDoc`. `JavaScript.html`: `showDeliveryReport`, `migOpenDeliveryReport`, all contacts ticked by default; `Index.html`: Delivery report button.
+
+---
+## [2026-12-07] — AI class repeat for auto and manual migration (shipped with V10.73)
+- `MigrationAutomationService.js`: class `every` is kept through `_slotInTz` and used by booking; `content` added to ticket properties; frequency note added to the completion note and the AI safety plan.
+- `ScheduleAIService.js` (new): `aiReadSchedule(facts, days)` (Gemini + plain-language fallback `_freqFromRegex`, non-weekly only with quoted evidence), `aiAnalyseMigrationSchedule(jlid, days)` for the form. `JavaScript.html`: `_migAiReadSchedule` / `_migApplyAiSchedule` pre-fill repeat boxes (never over a hand-set box).
+
+---
+## [2026-12-06] — Auto migration parity (V10.72)
+- `MigrationAutomationService.js`: `newTeacherPrefix` / `oldTeacherPrefix` from `getTeacherData()` (Mr. / Ms. by gender), `migrationIntervenedBy: ['CLS Intervention']` for CLS-gated reasons, `_guard` soft-holds when `checkContactConsistency` level is `bad`.
+
+---
+## [2026-12-05] — Auto start date, auto migration type, repeat options, all contacts, chat-link check (V10.71)
+- `JavaScript.html`: `_nextClassDateISO` / `_autoStartDate` (start date follows class days until edited by hand), `_syncMigrationType` (course-change reasons -> New Assignment unless picked by hand), repeat select per class row (`weekly|2w|4w|monthly`), `migAddContactNumber/Email`, `_migCheckContacts` panel. Class sessions now carry `every`.
+- `ReserveSlot.js` `_recurrenceRule`/`_everyLabel` used by `bookClassesWithNewTeacher` (INTERVAL=2/4, MONTHLY BYDAY=nTH). `WatiService.js`: parent weekday text says "(every 2 weeks)" when not weekly.
+- `MigrationAutomationService.js`: `watiPhoneTargets` = every phone on the deal's contacts + deal phone, de-duplicated by last 10 digits.
+- `ContactCheckService.js` (new): `checkContactConsistency(jlid)` compares the deal's `timelines_chat_link` WATI contact id with the WATI contact of every number on the deal. Read-only.
+
+---
 ## [2026-12-04] — Parent onboarding email polish (V10.70)
 - `EmailService.js` `_parentOnboardingView` (tidy values + ready-made link cells), `ParentOnboardingTemplate.html` app section (real first class on the phone card, no nav/caption, Join Class linked), Teacher row, footer year, dark-mode safe colour classes.
 

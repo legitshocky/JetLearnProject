@@ -733,6 +733,11 @@
                 <div class="form-group" id="watiContactPickerGroup" style="display:none;">
                   <label class="form-label">WhatsApp Contact(s)</label>
                   <div id="watiContactList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+                  <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <input type="text" id="addWatiNumberInput" class="form-control" placeholder="Missing a number? Add it with country code" style="flex:1;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="migAddContactNumber()" style="white-space:nowrap;"><i class="fas fa-plus"></i> Add</button>
+                  </div>
+                  <div id="migContactCheck"></div>
                   <small class="form-text-muted" style="font-size:0.75em;color:var(--text-light);">
                     Select one or more contacts to receive the WhatsApp message.
                   </small>
@@ -753,6 +758,10 @@
                   <div id="emailContactPickerGroup" style="display:none;margin-top:8px;">
                     <label class="form-label" style="font-size:0.8em;">Parent Email Contact(s)</label>
                     <div id="emailContactList" style="display:flex;flex-direction:column;gap:6px;"></div>
+                    <div style="display:flex;gap:6px;margin-top:6px;">
+                      <input type="email" id="addParentEmailInput" class="form-control" placeholder="Missing an email? Add it here" style="flex:1;">
+                      <button type="button" class="btn btn-outline btn-sm" onclick="migAddContactEmail()" style="white-space:nowrap;"><i class="fas fa-plus"></i> Add</button>
+                    </div>
                   </div>
                 </div>
                 </div>
@@ -931,6 +940,7 @@
                             <label for="newAssignment">New Assignment</label>
                         </div>
                     </div>
+                    <small id="migTypeAutoNote" style="display:block;margin-top:4px;font-size:0.75em;color:#6366f1;"></small>
                 </div>
                 </div>
               </div>
@@ -1005,6 +1015,7 @@
                     <button type="button" class="mig-btn mig-pri" onclick="migSubmit()"><i class="fas fa-paper-plane"></i> Submit Migration</button>
                     <button type="button" class="mig-btn" onclick="migReviewWa()"><i class="fab fa-whatsapp"></i> Review WA</button>
                     <button type="button" class="mig-btn" onclick="migReopenIntel()" title="Open the teacher history and upskilling check again"><i class="fas fa-graduation-cap"></i> Upskilling</button>
+                    <button type="button" class="mig-btn" onclick="migOpenDeliveryReport()" title="Who got the last migration message for this learner"><i class="fas fa-paper-plane"></i> Delivery report</button>
                   </div>
                 </aside>
               </div> <!-- End of formc-shell -->
@@ -4512,6 +4523,10 @@
         <i class="fas fa-user-check" style="margin-right:5px;color:#10b981;"></i>Onboarding
         <span id="opsOnboardingBadge" style="display:none;background:#10b981;color:#fff;border-radius:10px;padding:0.1rem 0.4rem;font-size:0.7rem;margin-left:4px;">0</span>
       </button>
+      <button id="opsTabPracticeDoc" onclick="switchOpsTab('opsPracticeDoc')" class="btn btn-sm"
+        style="border-radius:7px;padding:6px 18px;font-size:0.82rem;font-weight:600;background:transparent;color:#64748b;border:none;">
+        <i class="fas fa-file-alt" style="margin-right:5px;color:#8b5cf6;"></i>Practice Doc
+      </button>
     </div>
 
     <!-- ── TAB: KIT ORDER ── -->
@@ -4684,6 +4699,23 @@
       <div id="opsTaskQueueGrid" style="display:none;"></div>
 
     </div><!-- end opsTaskQueue tab -->
+
+    <!-- ── TAB: PRACTICE DOC ── -->
+    <div id="opsPracticeDoc" class="ops-tab-content" style="display:none;">
+      <div style="max-width:720px;">
+        <div style="font-size:1rem;font-weight:700;color:#1e293b;">Practice Document</div>
+        <div style="font-size:0.78rem;color:#64748b;margin-top:2px;margin-bottom:14px;">Enter a learner ID. The practice document is found if it exists (HubSpot deal link, or the practice-doc folder in Drive) and created if it does not.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="pdJlid" class="form-control" placeholder="Learner ID, e.g. JL39611449152C2" style="flex:1;min-width:240px;max-width:380px;" onkeydown="if(event.key==='Enter'){pdFindOrCreate();}">
+          <button type="button" id="pdGoBtn" class="btn btn-sm" onclick="pdFindOrCreate()" style="background:#6366f1;color:#fff;border:none;white-space:nowrap;"><i class="fas fa-search"></i> Find or create</button>
+        </div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:0.8rem;color:#475569;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdCreate" checked> Create it if it does not exist</label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdShareParent" checked> Share with the parent (they get a Google email) when creating</label>
+        </div>
+        <div id="pdResult" style="margin-top:18px;"></div>
+      </div>
+    </div>
 
     <!-- ── TAB: ONBOARDING CHECKLIST ── -->
     <div id="opsOnboarding" class="ops-tab-content" style="display:none;">

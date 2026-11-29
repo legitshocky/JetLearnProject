@@ -45,7 +45,7 @@ var MIG_AUTO = (function() {
 
   // ── Ticket properties to fetch ─────────────────────────────────────────────
   var TICKET_PROPERTIES = [
-    'subject', 'learner_uid', 'hs_pipeline_stage',
+    'subject', 'content', 'learner_uid', 'hs_pipeline_stage',
     'new_teacher', 'current_teacher__t_',
     'reason_of_migration__t_',
     'current_course__t_', 'future_course_1', 'future_course_2', 'future_course_3',
@@ -274,7 +274,9 @@ var MIG_AUTO = (function() {
   }
   function _slotInTz(session, fromTz, toTz) {
     var at = _nextInstant(session, fromTz);
-    return { day: Utilities.formatDate(at, toTz, 'EEEE'), time: Utilities.formatDate(at, toTz, 'h:mm a') };
+    var out = { day: Utilities.formatDate(at, toTz, 'EEEE'), time: Utilities.formatDate(at, toTz, 'h:mm a') };
+    if (session.every) out.every = session.every;
+    return out;
   }
   function _fmtInstant(at, tz) { return Utilities.formatDate(at, tz, 'EEE d MMM yyyy, h:mm a') + ' (' + tz + ')'; }
 
@@ -343,6 +345,20 @@ var MIG_AUTO = (function() {
                        ? (getCourseLabel(props.current_course__t_) || props.current_course__t_)
                        : (deal.course || '');
 
+    // Teacher prefixes (Ms / Mr / Dr) from the teacher sheet: the parent message says "Ms. Nameerah", not just "Nameerah"
+    var newTeacherPrefix = '', oldTeacherPrefix = '';
+    try {
+      var _td = getTeacherData() || [];
+      var _pf = function(n) {
+        n = String(n || '').trim().toLowerCase();
+        if (!n) return '';
+        var t = _td.filter(function(x) { return String(x.name || '').trim().toLowerCase() === n; })[0];
+        return (t && t.prefix) ? String(t.prefix).trim() : '';
+      };
+      newTeacherPrefix = _pf(newTeacher);
+      oldTeacherPrefix = _pf(oldTeacher);
+    } catch (pfe) { Logger.log('[MIG_AUTO] teacher prefix lookup failed: ' + pfe.message); }
+
     // Confirmed future courses (non-NA)
     var confirmedFutureCourses = [];
     [props.future_course_1, props.future_course_2, props.future_course_3].forEach(function(raw) {
@@ -396,7 +412,38 @@ var MIG_AUTO = (function() {
     } catch (ee) { Logger.log('[MIG_AUTO] getEmailsForDeal failed: ' + ee.message); }
     if (!parentEmails.length && deal.parentEmail && isValidEmail(deal.parentEmail)) parentEmails.push(deal.parentEmail);
 
+    // Parent phones: every number on the deal's contacts (WhatsApp, mobile, phone) + the deal phone, de-duplicated by the last 10 digits.
+    var parentPhones = [];
+    (function() {
+      var seenP = {};
+      var addP = function(n) {
+        n = String(n || '').trim();
+        var k = n.replace(/\D/g, '').slice(-10);
+        if (!k || k.length < 7 || seenP[k]) return;
+        seenP[k] = true; parentPhones.push(n);
+      };
+      try {
+        var pr = deal.dealId ? getPhoneNumbersForDeal(deal.dealId) : null;
+        ((pr && pr.all) || []).forEach(function(entry) { var m = String(entry).match(/^(.+?)\s*\((.+?)\)$/); addP(m ? m[1] : entry); });
+      } catch (pe) { Logger.log('[MIG_AUTO] getPhoneNumbersForDeal failed: ' + pe.message); }
+      addP(deal.parentPhone);
+    })();
+
     var sched = _resolveSessions(deal, _evStart, _evTz);
+
+    // How often does each class repeat? Read it from what people wrote on the ticket / deal (weekly unless clearly said otherwise).
+    var freqNote = '';
+    try {
+      if (sched.sessions && sched.sessions.length) {
+        var freq = aiReadSchedule(_ssFactsFromTicket(props, deal.dealId), sched.sessions.map(function(sx) { return sx.day; }));
+        sched.sessions.forEach(function(sx) {
+          var f = (freq.sessions || []).filter(function(x) { return String(x.day).toLowerCase() === String(sx.day).toLowerCase(); })[0];
+          if (f && f.every && f.every !== 'weekly') sx.every = f.every;
+        });
+        var nonWeekly = sched.sessions.filter(function(sx) { return sx.every; });
+        if (nonWeekly.length) freqNote = 'Class repeat read from the ticket/deal: ' + nonWeekly.map(function(sx) { return sx.day + ' ' + _everyLabel(sx.every); }).join(', ') + (freq.evidence ? ' (\u201c' + freq.evidence + '\u201d)' : '');
+      }
+    } catch (fe) { Logger.log('[MIG_AUTO] schedule AI failed: ' + fe.message); }
 
     // Convert the slot to the PARENT's timezone for everything the parent/teacher sees; booking uses the same converted slot.
     var srcTz = sched.sourceTz || 'Europe/Paris';
@@ -450,7 +497,12 @@ var MIG_AUTO = (function() {
       classLink:              _evClassLink,   // used by WATI params + parent email
       existingEventDesc:      _evDesc,
       migrationPrefix:        _evPrefix,
-      watiPhoneTargets:       deal.parentPhone ? [deal.parentPhone] : [],
+      watiPhoneTargets:       parentPhones,
+      newTeacherPrefix:       newTeacherPrefix,
+      _freqNote:              freqNote,
+      oldTeacherPrefix:       oldTeacherPrefix,
+      // the manual form's "Migration intervened by" boxes: reasons that need CLS approval are CLS interventions
+      migrationIntervenedBy:  _needsCls(reason) ? ['CLS Intervention'] : [],
       parentName:             deal.parentName || '',
       parentEmail:            deal.parentEmail || '',
       sendEmailToTeacher:     true,
@@ -529,7 +581,8 @@ var MIG_AUTO = (function() {
       ticketSlotCET: data.ticketSessions || [], parentTimezone: data.parentIana || '', slotToTellParent: data.classSessions || [],
       sendsWhatsappToParent: !!data.sendWhatsappToParent, sendsEmailToTeacher: !!data.sendEmailToTeacher, sendsCertificate: !!data.sendCertificate,
       parentEmails: data.parentEmailTargets || [], migrationType: data.migrationType, clsManager: data.clsManager, jetGuide: data.jetGuide,
-      classLink: data.zoomLink || ''
+      classLink: data.zoomLink || '',
+      classRepeat: (data.classSessions || []).map(function(sx) { return sx.day + ': ' + (_everyLabel(sx.every) || 'weekly'); })
     };
     try {
       if (data.ticketSessions && data.ticketSessions.length && data.parentIana && data.sessionsSourceTz) {
@@ -590,6 +643,12 @@ var MIG_AUTO = (function() {
         if (real.length) soft.push(data.newTeacher + ' is already booked at that time: ' + real.slice(0, 3).map(function(c) { return c.day + ' ' + c.time + ' — ' + c.eventTitle; }).join('; ') + '.');
       }
     } catch (ce) { Logger.log('[MIG_AUTO] conflict check failed: ' + ce.message); }
+
+    // the WhatsApp chat link on the deal must belong to one of the deal's numbers (people come and go; links go stale)
+    try {
+      var cc = checkContactConsistency(data.jlid);
+      if (cc && cc.success && cc.level === 'bad') soft.push('WhatsApp chat link: ' + (cc.issues && cc.issues.length ? cc.issues.join(' ') : 'it does not match the numbers on the deal.'));
+    } catch (cce) { Logger.log('[MIG_AUTO] chat link check failed: ' + cce.message); }
 
     var ai = { available: false, verdict: 'ok', issues: [], summary: '' };
     if (!hard.length) {
@@ -753,6 +812,8 @@ var MIG_AUTO = (function() {
       _addTicketNote(ticketId,
         '✅ Migration auto-executed by MigrationAutomation.\n' + booking.note +
         '\nSlot status: ' + fin.slotStatus + ' | Intervened by: ' + fin.intervenedBy +
+        (data._freqNote ? '\n📅 ' + data._freqNote : '') +
+        '\n' + _formatDeliveryNote(result.deliveries, result.practiceDoc) +
         (data._aiSummary ? '\n🤖 Pre-run check: OK — ' + data._aiSummary : ''));
     } catch(e) {
       _markFailed(ticketId, 'unexpected error: ' + e.message);
@@ -983,11 +1044,13 @@ var MIG_AUTO = (function() {
       'Timezone: ' + (data.classBookingIana || '—'),
       booking.note,
       'Slot Status: ' + fin.slotStatus,
-      'Intervened By: ' + fin.intervenedBy
-    ].join('\n'));
+      'Intervened By: ' + fin.intervenedBy,
+      data._freqNote || '',
+      _formatDeliveryNote(result.deliveries, result.practiceDoc)
+    ].filter(Boolean).join('\n'));
     timeline.push({ key: 'ticket_complete', label: 'HubSpot ticket moved to Completed.', status: 'success', durationMs: 0 });
 
-    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline };
+    return { success: true, message: '✅ Emails sent. ' + booking.note, timeline: timeline, deliveries: result.deliveries || [], practiceDoc: result.practiceDoc || null };
   }
 
   // ── "Ready to migrate" list for the Learner Migration screen ────────────────
