@@ -1,6 +1,19 @@
 # JetLearn Platform — Changelog
 
 ---
+## [2026-12-15] — Create a JetGuide task on demand (V10.80)
+- `JetGuideTaskService.js` (new): `createJetGuideTask({jlid, jetGuide, subject, body, dueDays, priority, performedBy})` creates a HubSpot task (owner from the JetGuide sheet, then the HubSpot user sheet), linked to the deal (association 216), logs it; refuses without a deal or title; unknown JetGuide = created unassigned and says so. `JavaScript.html` `migCreateTask` dialog (pre-filled from the form and the leave check), `Index.html` Create task button.
+
+---
+## [2026-12-14] — WhatsApp make-up offer with buttons (V10.79)
+- `TeacherLeaveService.js`: `sendLeaveNotice` picks one of four WATI templates: `class_cancelled_leave_3slots` (quick replies Slot 1 | Slot 2 | Slot 3), `_2slots` (Slot 1 | Slot 2), `_1slot` (Slot 1) and `_nomakeup` (no buttons); texts in `JL_LEAVE_TEMPLATES_TEXT`. Slots are offered only when one class is cancelled and the teacher has open slots (up to 3); otherwise, or when "No make-up from our side" is chosen on the form (`leaveMode`: slots / none), the parent is only informed. Nothing asks the parent for preferences. The email says the same.
+- `LeaveOfferService.js` (new, sheet "Leave Offers"): remembers each offer per number; `handleLeaveButtonReply` (called from the WATI webhook in `Code.js`; matches "Slot 1".."Slot 3" ignoring capitals and spaces) records the tap on the JetGuide's task and the deal and thanks the parent. Cheap guard `LEAVE_OFFERS_LAST` so ordinary WhatsApp messages never read the sheet. Auto migration offers slots when found, else just informs (no JetGuide task then).
+
+---
+## [2026-12-13] — Teacher leave check + parent leave notice (V10.78)
+- `TeacherLeaveService.js` (new): `checkTeacherLeave(teacher, sessions, startISO, iana, {classes: 4})` checks the first 4 classes (not 4 weeks), adds `recommendChange` (2+ of the first 4 on leave, or no clear start within 4 weeks), and reads events with "leave" in the title on the teacher's own calendar and on the class-schedule calendar (teacher as guest), full-day (Europe/Paris days) or timed; numbers the next 4 weeks of classes (weekly / 2w / 4w / monthly / custom) and reports first-class vs later-class impact, the first clear start date, and `noticeLabels`; `sendLeaveNotice(ctx)` sends WATI template `class_cancelled_planned_leave` (variables parent_name, learner_name, teacher, dates, makeup; text in `JL_LEAVE_TEMPLATE_TEXT`) and an email to the parent contacts; `findMakeupSlots` offers up to 2 open slots per cancelled class from the teacher's availability events minus busy/leave/learner clashes (family hours only); `findMakeupSlots` returns `reason` (`no-availability` / `no-free-slot`) and keeps the groups empty so a person can type a slot; `createMakeupTask` (with `noAvailability`) makes a HubSpot task for the JetGuide (owner from the JetGuide sheet, linked to the deal). `EmailService.js` sends it as a step after the parent messages and records each recipient in the delivery report. `MigrationAutomationService.js` `_guard`: first class on leave, or a recommended change of teacher = soft hold (re-checked every ~20 min; `_leaveHoldTrack` adds one ticket note after 3 days on hold), one later class = notice + ticket note, unreadable calendar = note only. Form: `#migLeaveCheck` panel, `migDelayStart`, `leaveNotices` in the submit.
+
+---
 ## [2026-12-12] — Close the migration ticket by hand (V10.77)
 - `MigrationAutomationService.js`: `closeInfo` / `closeTicket` inside `MIG_AUTO` (public `previewMigrationTicketClose`, `closeMigrationTicket`): fills `migration_slot_status__t_` / `migration_execution_status` only when empty, moves to Completed (128913753), sets `migration_completed_date` if HubSpot did not, re-reads the ticket to verify, writes a ticket note and an audit row. Readiness checks use the Delivery Log and the Class Booking Log. `JavaScript.html` `migCloseTicket` dialog, `Index.html` Close ticket button.
 

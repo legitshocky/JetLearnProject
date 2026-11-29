@@ -642,6 +642,26 @@ var MIG_AUTO = (function() {
       if (tm && (tm.h < 7 || tm.h >= 22)) soft.push('The class on ' + s.day + ' is at ' + s.time + ' in the parent\'s timezone (' + data.parentIana + ') — an unusual hour.');
     });
 
+    // the new teacher's planned leave in the next 4 weeks
+    try {
+      var lvTz = data.classBookingIana || 'Europe/Paris';
+      var lv = checkTeacherLeave(data.newTeacher, data.classSessions, Utilities.formatDate(new Date(), lvTz, 'yyyy-MM-dd'), lvTz, { jlid: data.jlid });
+      data._leave = lv;
+      var holdingForLeave = !!(lv.success && (lv.firstAffected || lv.recommendChange));
+      if (lv.success && lv.firstAffected) soft.push(lv.message + ' It runs by itself once the first class is clear of the leave, or change the teacher.');
+      else if (lv.success && lv.recommendChange) soft.push(lv.message + ' Change the teacher, or accept to go ahead (the parent is told which classes are cancelled).');
+      _leaveHoldTrack(ticket && ticket.id, holdingForLeave, lv.success ? lv.message : '');
+      if (lv.success && !lv.firstAffected && lv.laterAffected.length) {
+        data.leaveNotices = lv.noticeLabels;
+        data.leaveSlots = ((lv.makeup && lv.makeup.groups) || []).map(function(g) { return { forLabel: g.forLabel, options: g.options.map(function(o) { return o.label; }) }; });
+        // slots when there are any (and one class is cancelled), otherwise just inform; a JetGuide task only when a slot was offered
+        data.leaveMode = data.leaveSlots.some(function(g) { return g.options.length; }) ? 'slots' : 'none';
+        data.leaveTask = data.leaveMode === 'slots';
+        data.leaveNoAvail = !!(lv.makeup && lv.makeup.reason === 'no-availability');
+      }
+      else if (lv.unreadable) data._leaveWarning = lv.message;
+    } catch (lve) { Logger.log('[MIG_AUTO] leave check failed: ' + lve.message); }
+
     // teacher already busy at that time (their calendar), ignoring this learner's own reserved / booked events
     try {
       var d = new Date(), pad = function(n) { return ('0' + n).slice(-2); };
@@ -684,6 +704,28 @@ var MIG_AUTO = (function() {
     _patchTicketProps(ticketId, { mig_auto_attempted: 'failed', mig_auto_error: reason });
     _addTicketNote(ticketId, '❌ Auto-migration needs manual attention — ' + reason +
       '\nThe ticket was left in Execution Pending. It will NOT retry by itself (messages may already have gone out); fix it and use Auto Migrate.');
+  }
+
+  // A migration held for a teacher's leave: after 3 days on hold, say so on the ticket (once) so someone changes the teacher.
+  function _leaveHoldTrack(ticketId, holding, why, nowOverride) {
+    try {
+      if (!ticketId) return;
+      var props = PropertiesService.getScriptProperties(), k = 'LEAVE_HOLD_' + ticketId, nk = k + '_NOTED';
+      if (!holding) { props.deleteProperty(k); props.deleteProperty(nk); return; }
+      var now = nowOverride || new Date().getTime();
+      var since = parseInt(props.getProperty(k) || '0', 10);
+      if (!since) { props.setProperty(k, String(now)); return; }
+      if (now - since >= 3 * 86400000 && !props.getProperty(nk)) {
+        _addTicketNote(ticketId, '\u23F3 This migration has been on hold for 3+ days because of the new teacher\u2019s leave. ' + (why || '') + '\nConsider changing the new teacher on the ticket; otherwise it continues by itself once the leave no longer blocks it.');
+        props.setProperty(nk, '1');
+      }
+    } catch (e) { Logger.log('[MIG_AUTO] leave hold tracking: ' + e.message); }
+  }
+
+  function _leaveNote(data) {
+    if (data.leaveNotices && data.leaveNotices.length) return '\uD83D\uDDD3 Planned leave of ' + data.newTeacher + ': ' + data.leaveNotices.join('; ') + ' \u2014 the parent was told these classes are cancelled. ' + (data.leaveSlots && data.leaveSlots.length ? _tlMakeupText(data.leaveSlots, data.newTeacher) + ' ' : 'Make-up options will be shared shortly. ') + 'A task was created for the JetGuide to arrange the make-up.';
+    if (data._leaveWarning) return '\u26A0 ' + data._leaveWarning;
+    return '';
   }
 
   function _recentlyChecked(ticketId) {
@@ -830,6 +872,7 @@ var MIG_AUTO = (function() {
         '✅ Migration auto-executed by MigrationAutomation.\n' + booking.note +
         '\nSlot status: ' + fin.slotStatus + ' | Intervened by: ' + fin.intervenedBy +
         (data._freqNote ? '\n📅 ' + data._freqNote : '') +
+        (_leaveNote(data) ? '\n' + _leaveNote(data) : '') +
         '\n' + _otcNote(data._oldClasses) +
         '\n' + _formatDeliveryNote(result.deliveries, result.practiceDoc) +
         (data._aiSummary ? '\n🤖 Pre-run check: OK — ' + data._aiSummary : ''));
@@ -1068,6 +1111,7 @@ var MIG_AUTO = (function() {
       'Slot Status: ' + fin.slotStatus,
       'Intervened By: ' + fin.intervenedBy,
       data._freqNote || '',
+      _leaveNote(data),
       _otcNote(data._oldClasses),
       _formatDeliveryNote(result.deliveries, result.practiceDoc)
     ].filter(Boolean).join('\n'));

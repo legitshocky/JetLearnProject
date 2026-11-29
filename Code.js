@@ -911,7 +911,7 @@ function updateJetGuideByIndex(rowIndex, updates) {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-const APP_VERSION = "10.77";
+const APP_VERSION = "10.80";
 
 function getAppVersion() {
   return APP_VERSION;
@@ -1380,6 +1380,11 @@ function doPost(e) {
           var KIT_BTNS = ['Kit Received', 'Not Received yet', 'Need To check'];
           var KIT_ADDR_RECONFIRM_BTNS = ['Yes, Same Address', 'No, Need To Update'];
           var btnText  = rawText;
+
+          // ── Replies to the "class cancelled for planned leave" make-up offer (taps on the Slot 1 / Slot 2 / Slot 3 buttons) ──
+          try {
+            if (handleLeaveButtonReply(watiPayload.waId, rawText)) return ContentService.createTextOutput('ok');
+          } catch (leaveBtnErr) { Logger.log('[doPost] leave offer reply error: ' + leaveBtnErr.message); }
 
           // ── Exact button match first ─────────────────────────────────────────
           if (KIT_BTNS.indexOf(btnText) === -1 && KIT_ADDR_RECONFIRM_BTNS.indexOf(btnText) === -1 && rawText) {

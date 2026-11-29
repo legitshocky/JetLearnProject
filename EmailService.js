@@ -862,6 +862,60 @@ function sendMigrationEmail(data, attachments = []) {
       }
     }
 
+    // ── The new teacher's planned leave: tell the parent which class(es) are cancelled and ask for make-up preferences ──
+    var jgTaskDone = false;
+    if (data.leaveNotices && data.leaveNotices.length) {
+      var leaveStarted = new Date().getTime();
+      try {
+        var leaveParent = data.parentName || '', leaveDeal = data._dealId || '';
+        if (!leaveParent || !leaveDeal) { try { var hsLv = fetchHubspotByJlid(data.jlid); if (hsLv && hsLv.success) { leaveParent = leaveParent || hsLv.data.parentName || ''; leaveDeal = leaveDeal || hsLv.data.dealId || ''; } } catch (pl) {} }
+        var lnRes = sendLeaveNotice({
+          jlid: data.jlid, learner: data.learner, parentName: leaveParent, teacher: data.newTeacher, labels: data.leaveNotices, makeupGroups: data.leaveSlots || [], mode: data.leaveMode || 'slots',
+          phones: (data.watiPhoneTargets && data.watiPhoneTargets.length) ? data.watiPhoneTargets : (data.manualPhone ? [data.manualPhone] : []),
+          emails: data.parentEmailTargets || []
+        });
+        lnRes.deliveries.forEach(function(d) { deliveries.push(d); });
+        // a task for the JetGuide to check the parent's reply and arrange the make-up
+        var leaveTaskId = '';
+        var jg = data.jgTask || null;   // what the form showed in the task box (on/off, title, text)
+        var jgOn = jg ? !!jg.on : data.leaveTask !== false;
+        if (jgOn) {
+          var tk = createMakeupTask({ subject: jg && jg.subject, body: jg && jg.body, dueDays: jg && jg.dueDays, priority: jg && jg.priority, jlid: data.jlid, learner: data.learner, parentName: leaveParent, teacher: data.newTeacher, labels: data.leaveNotices, makeupText: lnRes.makeupText, dealId: leaveDeal, jetGuide: data.jetGuide || '', noAvailability: !!data.leaveNoAvail });
+          leaveTaskId = tk.taskId || '';
+          jgTaskDone = true;
+          notes.push('JetGuide make-up task: ' + tk.message);
+          _timelineAdd(timeline, 'leave_task', 'JetGuide task to arrange the make-up', tk.ok && tk.owner ? 'success' : 'failed', leaveStarted, tk.ok && tk.owner ? '' : tk.message, { 'Result': tk.message });
+        }
+        // remember what each parent was offered, so a tap on a button can be matched to this learner and the JetGuide's task
+        try {
+          if (lnRes.sentPhones && lnRes.sentPhones.length && lnRes.kind !== 'none') saveLeaveOffers({ jlid: data.jlid, learner: data.learner, teacher: data.newTeacher, phones: lnRes.sentPhones, classLabel: lnRes.classLabel, slots: lnRes.slots, kind: lnRes.kind,
+            taskId: leaveTaskId, dealId: leaveDeal, jetGuide: data.jetGuide || '', parentName: leaveParent });
+        } catch (loe) { Logger.log('[sendMigrationEmail] leave offer not saved: ' + loe.message); }
+        var lnBad = lnRes.deliveries.filter(function(d) { return d.status !== 'sent'; }).length;
+        notes.push('Leave notice (' + data.leaveNotices.join('; ') + '): ' + (lnRes.deliveries.length - lnBad) + ' of ' + lnRes.deliveries.length + ' sent');
+        _timelineAdd(timeline, 'leave_notice', 'Parent told about the class(es) cancelled for leave', lnRes.deliveries.length && !lnBad ? 'success' : 'failed', leaveStarted,
+          lnRes.deliveries.length ? (lnBad ? lnBad + ' not sent' : '') : 'No parent contact to send to', { 'Classes': data.leaveNotices.join('; '), 'Sent': (lnRes.deliveries.length - lnBad) + ' of ' + lnRes.deliveries.length });
+      } catch (lne) {
+        Logger.log('[sendMigrationEmail] leave notice failed: ' + lne.message);
+        notes.push('Leave notice FAILED: ' + lne.message);
+        _timelineAdd(timeline, 'leave_notice', 'Parent told about the class(es) cancelled for leave', 'failed', leaveStarted, lne.message, { 'Error': lne.message });
+      }
+    }
+
+    // ── A JetGuide task the person asked for in the form's task box, when there was no leave notice to attach it to ──
+    if (!jgTaskDone && data.jgTask && data.jgTask.on) {
+      var jgStarted = new Date().getTime();
+      try {
+        var jgRes = createJetGuideTask({ jlid: data.jlid, jetGuide: data.jetGuide || '', subject: data.jgTask.subject, body: data.jgTask.body, dueDays: data.jgTask.dueDays, priority: data.jgTask.priority, performedBy: data.performedBy });
+        notes.push('JetGuide task: ' + jgRes.message);
+        _timelineAdd(timeline, 'jg_task', 'JetGuide task created', jgRes.success && jgRes.owner ? 'success' : 'failed', jgStarted, jgRes.success && jgRes.owner ? '' : jgRes.message, { 'Result': jgRes.message });
+      } catch (jge) {
+        Logger.log('[sendMigrationEmail] JetGuide task failed: ' + jge.message);
+        notes.push('JetGuide task FAILED: ' + jge.message);
+        _timelineAdd(timeline, 'jg_task', 'JetGuide task created', 'failed', jgStarted, jge.message, { 'Error': jge.message });
+      }
+    }
+
     // --- STATUS CHECK ---
     if (watiSuccess) {
         finalStatus = 'Success';

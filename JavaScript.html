@@ -1029,7 +1029,7 @@ function _autoStartDate() {
   if (typeof startDateInput === 'undefined' || !startDateInput || startDateInput.dataset.manual === '1') return;
   var days = Array.from(document.querySelectorAll('#classSessionsContainer .class-day-select')).map(function(s) { return s.value; }).filter(Boolean);
   var iso = _nextClassDateISO(days, new Date());
-  if (iso && startDateInput.value !== iso) startDateInput.value = iso;
+  if (iso && startDateInput.value !== iso) { startDateInput.value = iso; try { _migLeaveCheck(); } catch (e) {} }
 }
 if (typeof startDateInput !== 'undefined' && startDateInput) {
   startDateInput.addEventListener('input', function(e) { if (e.isTrusted) startDateInput.dataset.manual = '1'; });
@@ -1522,6 +1522,230 @@ window.migCloseTicket = function() {
     .withFailureHandler(function(e) { hideLoading(); showToast('error', 'Ticket', (e && e.message) || String(e)); })
     .previewMigrationTicketClose(j, boxes);
 };
+
+// ── Teacher leave in the next 4 weeks ─────────────────────────────────────────────────────────────────────────────────────
+window._migLeave = null;
+var _migLeaveTimer = null;
+function _migLeaveSessions() {
+  return Array.from(document.querySelectorAll('#classSessionsContainer .class-session-group')).map(function(g) {
+    var day = g.querySelector('.class-day-select').value, hour = g.querySelector('.class-hour-select').value, minute = g.querySelector('.class-minute-select').value, mer = g.querySelector('.class-meridiem-select').value;
+    var sel = g.querySelector('.class-repeat-select');
+    return (day && hour && minute && mer) ? { day: day, time: hour + ':' + minute + ' ' + mer, every: (sel && sel.value) || 'weekly', repeat: (typeof _repeatOf === 'function') ? _repeatOf(g) : undefined } : null;
+  }).filter(Boolean);
+}
+function _migLeaveCheck() {
+  clearTimeout(_migLeaveTimer);
+  _migLeaveTimer = setTimeout(function() {
+    var box = document.getElementById('migLeaveCheck');
+    if (!box) return;
+    var teacher = ((document.getElementById('newTeacher') || {}).value || '').trim();
+    var sessions = _migLeaveSessions();
+    var start = ((document.getElementById('startDate') || {}).value || '').trim();
+    var tz = ((document.getElementById('bookingTimezone') || {}).value || '').trim();
+    if (!teacher || !sessions.length || !start) { box.innerHTML = ''; window._migLeave = null; return; }
+    box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;margin-top:8px;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"><\/i>Checking ' + escapeHtml(teacher) + '\u2019s leave\u2026<\/div>';
+    google.script.run
+      .withSuccessHandler(function(r) { window._migLeave = r; _migRenderLeave(r, !tz); })
+      .withFailureHandler(function(e) { box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Leave check unavailable: ' + escapeHtml((e && e.message) || String(e)) + '<\/div>'; })
+      .checkTeacherLeave(teacher, sessions, start, tz || 'Europe/Paris', { jlid: ((document.getElementById('jlid') || {}).value || '').trim() });
+  }, 700);
+}
+function _migRenderLeave(r, assumedTz) {
+  var box = document.getElementById('migLeaveCheck');
+  if (!box) return;
+  if (!r || !r.success) { box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;margin-top:8px;">' + escapeHtml((r && r.message) || 'Leave check unavailable.') + '<\/div>'; return; }
+  var tone = { bad: ['#fef2f2', '#fecaca', '#991b1b', 'fa-exclamation-circle', 'On leave for the first class'], warn: ['#fffbeb', '#fde68a', '#92400e', 'fa-exclamation-triangle', 'On leave for a later class'],
+    info: ['#eff6ff', '#bfdbfe', '#1e40af', 'fa-info-circle', 'Leave nearby, no class affected'], ok: ['#f0fdf4', '#bbf7d0', '#166534', 'fa-check-circle', 'No leave for the first ' + (r.classes || 4) + ' classes'] }[r.level] || ['#eff6ff', '#bfdbfe', '#1e40af', 'fa-info-circle', 'Leave check'];
+  if (r.unreadable) tone = ['#fffbeb', '#fde68a', '#92400e', 'fa-question-circle', 'Could not check the leave'];
+  var leaves = (r.leaves || []).map(function(l) { return '<div style="font-size:0.78rem;padding:2px 0;">\u2022 ' + escapeHtml(l.title) + ': ' + escapeHtml(l.from) + ' \u2192 ' + escapeHtml(l.to) + (l.hits && l.hits.length ? ' <strong>\u2014 class ' + l.hits.join(', ') + ' falls on it<\/strong>' : '') + '<\/div>'; }).join('');
+  var actions = '';
+  if (r.level === 'bad') {
+    actions = '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
+      + (r.suggestedStart ? '<button type="button" class="btn btn-outline btn-sm" onclick="migDelayStart(\'' + escapeHtml(r.suggestedStart) + '\')"><i class="fas fa-calendar-plus"><\/i> Delay the start to ' + escapeHtml(r.suggestedStart) + '<\/button>' : '')
+      + '<span style="font-size:0.76rem;">or choose another teacher above.<\/span><\/div>';
+  } else if (r.level === 'warn') {
+    var mk = r.makeup, slotsHtml = '';
+    window._lvMultiClass = (r.laterAffected || []).length > 1;
+    if (mk && mk.success && mk.any) {
+      slotsHtml = '<div id="lvSlotsBlock"><div style="margin-top:8px;font-size:0.8rem;font-weight:700;">Open slots of ' + escapeHtml(r.teacher) + ' to offer for the make-up <span style="font-weight:400;">(untick any you do not want to offer)<\/span><\/div>'
+        + mk.groups.map(function(g, gi) {
+            return '<div style="margin-top:4px;font-size:0.78rem;"><span style="opacity:0.85;">For ' + escapeHtml(g.forLabel) + ':<\/span> ' + (g.options.length ? g.options.map(function(o, oi) {
+              return '<label style="display:inline-flex;align-items:center;gap:5px;margin-right:12px;cursor:pointer;"><input type="checkbox" class="lv-slot" data-g="' + gi + '" data-label="' + escapeHtml(o.label) + '" checked> ' + escapeHtml(o.label) + '<\/label>';
+            }).join('') : '<em>no open slot found<\/em>') + '<\/div>';
+          }).join('') + '<div style="font-size:0.72rem;margin-top:4px;opacity:0.85;">' + (window._lvMultiClass ? 'More than one class is cancelled, so no slot buttons are sent (a tap cannot say which class it answers): the parent is just informed.' : 'On WhatsApp each slot is a button the parent taps.') + '<\/div><\/div>';
+    } else {
+      slotsHtml = '<div style="margin-top:8px;font-size:0.78rem;">' + escapeHtml((mk && mk.message) || 'No open slot was found.') + ' The parent is just informed that the class is cancelled; no make-up is offered.<\/div>';
+    }
+    // for a class with no slot (e.g. the teacher keeps no availability on the calendar) a slot you agreed with the teacher can be typed in (it is then offered as Slot 1)
+    if (mk && mk.success && mk.groups) {
+      slotsHtml += mk.groups.map(function(g, gi) {
+        return g.options.length ? '' : '<div style="margin-top:6px;font-size:0.78rem;"><span style="opacity:0.85;">Slot to offer for ' + escapeHtml(g.forLabel) + ' (optional, if you agreed one with ' + escapeHtml(r.teacher) + '):<\/span> <input type="text" class="lv-manual form-control" data-g="' + gi + '" placeholder="e.g. Mon 21 Dec, 4:00 PM" style="height:30px;max-width:260px;display:inline-block;"><\/div>';
+      }).join('');
+    }
+    var guide = ((document.getElementById('jetGuide') || {}).value || '').trim();
+    var defMode = (mk && mk.success && mk.any && !window._lvMultiClass) ? 'slots' : 'none';
+    var modeHtml = '<div style="margin-top:8px;font-size:0.82rem;font-weight:700;">What to offer the parent<\/div>'
+      + '<select id="migLeaveMode" class="form-control" style="margin-top:3px;max-width:420px;height:34px;" onchange="migLeaveModeChanged()">'
+      + '<option value="slots"' + (defMode === 'slots' ? ' selected' : '') + '>Offer open slots (buttons Slot 1, Slot 2, Slot 3)<\/option>'
+      + '<option value="none">No make-up from our side \u2014 just inform<\/option><\/select>';
+    var taskDefault = defMode === 'slots';
+    actions = modeHtml + '<label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:0.82rem;font-weight:600;cursor:pointer;"><input type="checkbox" id="migLeaveNotify" checked style="margin-top:3px;"> Tell the parent that ' + (r.laterAffected.length === 1 ? 'this class is' : 'these classes are') + ' cancelled for the planned leave (WhatsApp and email)<\/label>'
+      + slotsHtml
+      + '';
+  }
+  box.innerHTML = '<div style="background:' + tone[0] + ';border:1px solid ' + tone[1] + ';color:' + tone[2] + ';border-radius:8px;padding:9px 12px;margin-top:8px;">'
+    + '<div style="font-weight:700;font-size:0.82rem;"><i class="fas ' + tone[3] + '" style="margin-right:6px;"><\/i>' + tone[4] + '<\/div>'
+    + '<div style="font-size:0.8rem;margin-top:3px;">' + escapeHtml(r.message || '') + '<\/div>'
+    + (r.recommendChange ? '<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(220,38,38,0.08);font-size:0.8rem;font-weight:700;"><i class="fas fa-user-times" style="margin-right:6px;"><\/i>Recommended: choose another teacher (' + escapeHtml(r.recommendReason || '') + ').<\/div>' : '')
+    + (r.partial ? '<div style="font-size:0.74rem;margin-top:3px;">' + escapeHtml(r.partial) + '<\/div>' : '')
+    + (leaves ? '<div style="margin-top:6px;border-top:1px solid ' + tone[1] + ';padding-top:4px;">' + leaves + '<\/div>' : '') + actions
+    + _migJgBoxHtml(r)
+    + (assumedTz ? '<div style="font-size:0.72rem;margin-top:6px;opacity:0.8;">Class times read in Europe/Paris because the booking timezone is not chosen yet.<\/div>' : '') + '<\/div>';
+}
+// switching what to offer: the slot list only matters for "Offer open slots"; "no make-up" needs no JetGuide task by default
+window.migLeaveModeChanged = function() {
+  var m = (document.getElementById('migLeaveMode') || {}).value;
+  var blk = document.getElementById('lvSlotsBlock'); if (blk) blk.style.display = m === 'slots' ? '' : 'none';
+  _migJgRefresh();
+};
+window.migDelayStart = function(iso) {
+  if (typeof startDateInput !== 'undefined' && startDateInput) { startDateInput.value = iso; startDateInput.dataset.manual = '1'; }
+  _migLeaveCheck();
+  showToast('info', 'Start delayed', 'Start date set to ' + iso + '.');
+};
+// what the form sends: the classes cancelled for leave, when the box is ticked
+// the slots ticked for the parent, grouped by the cancelled class they are for
+function _migLeaveSlotsForSubmit() {
+  var r = window._migLeave;
+  if (((document.getElementById('migLeaveMode') || {}).value || 'slots') !== 'slots') return [];
+  if (!r || !r.makeup || !r.makeup.groups) return [];
+  return r.makeup.groups.map(function(g, gi) {
+    var typed = Array.from(document.querySelectorAll('.lv-manual[data-g="' + gi + '"]')).map(function(i) { return i.value.trim(); }).filter(Boolean);
+    return { forLabel: g.forLabel, options: Array.from(document.querySelectorAll('.lv-slot[data-g="' + gi + '"]')).filter(function(c) { return c.checked; }).map(function(c) { return c.dataset.label; }).concat(typed) };
+  });
+}
+function _migLeaveNoticesForSubmit() {
+  var r = window._migLeave, cb = document.getElementById('migLeaveNotify');
+  return (r && r.success && r.level === 'warn' && cb && cb.checked) ? (r.noticeLabels || []) : [];
+}
+document.addEventListener('DOMContentLoaded', function() {
+  var nt = document.getElementById('newTeacher'); if (nt) nt.addEventListener('change', _migLeaveCheck);
+  var sd = document.getElementById('startDate'); if (sd) { sd.addEventListener('change', _migLeaveCheck); sd.addEventListener('input', _migLeaveCheck); }
+  var cont = document.getElementById('classSessionsContainer'); if (cont) cont.addEventListener('change', _migLeaveCheck);
+});
+
+// ── Create a HubSpot task for the JetGuide from the migration form, when you want one ─────────────────────────────────────────
+window.migCreateTask = function() {
+  var v = function(id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+  var jlid = v('jlid'), learner = v('learner'), oldT = v('oldTeacher'), newT = v('newTeacher'), reason = v('reasonOfMigration');
+  if (!jlid) { showToast('error', 'Learner', 'Load a learner (JLID) first.'); return; }
+  var guideSel = document.getElementById('jetGuide');
+  var guides = guideSel ? Array.from(guideSel.options).map(function(o) { return o.value; }).filter(Boolean) : [];
+  var cur = guideSel ? guideSel.value : '';
+  // what we already know about the learner, ready to edit
+  var lines = ['Learner: ' + (learner || jlid) + ' (' + jlid + ')', (oldT || newT) ? 'Migration: ' + (oldT || '?') + ' \u2192 ' + (newT || '?') : '', reason ? 'Reason: ' + reason : ''];
+  var lv = window._migLeave, subject = 'Migration follow-up: ' + (learner || jlid);
+  if (lv && lv.success && lv.laterAffected && lv.laterAffected.length) {
+    var ticked = (typeof _migLeaveSlotsForSubmit === 'function') ? _migLeaveSlotsForSubmit() : [];
+    var slots = ticked.map(function(g) { return g.options.join(' / '); }).filter(Boolean).join(' | ');
+    lines.push('', newT + ' is on leave for: ' + (lv.noticeLabels || []).join('; ') + '.', slots ? 'Slots offered to the parent: ' + slots : 'No make-up slot was offered.');
+    subject = 'Make-up: ' + (learner || jlid) + ' \u2013 ' + newT + ' on leave (' + (lv.noticeLabels || []).join('; ') + ')';
+  }
+  lines.push('', 'To do: ');
+  var old = document.getElementById('taskModal'); if (old) old.remove();
+  var m = document.createElement('div');
+  m.id = 'taskModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var f = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:var(--card-bg,#fff);color:inherit;font-size:0.88rem;';
+  m.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:14px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">'
+    + '<div style="display:flex;align-items:center;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Create a task for the JetGuide<\/div><button type="button" id="tkClose" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
+    + '<label style="display:block;margin-top:12px;font-size:0.8rem;font-weight:700;">Assign to<\/label><select id="tkGuide" style="' + f + '">' + (guides.length ? guides.map(function(g) { return '<option' + (g === cur ? ' selected' : '') + '>' + escapeHtml(g) + '<\/option>'; }).join('') : '<option value="">(no JetGuide chosen)<\/option>') + '<\/select>'
+    + '<label style="display:block;margin-top:10px;font-size:0.8rem;font-weight:700;">Title<\/label><input id="tkSubject" type="text" value="' + escapeHtml(subject) + '" style="' + f + '">'
+    + '<label style="display:block;margin-top:10px;font-size:0.8rem;font-weight:700;">What to do<\/label><textarea id="tkBody" rows="8" style="' + f + 'resize:vertical;">' + escapeHtml(lines.join('\n')) + '<\/textarea>'
+    + '<div style="display:flex;gap:12px;margin-top:10px;"><div style="flex:1;"><label style="display:block;font-size:0.8rem;font-weight:700;">Due in (days)<\/label><input id="tkDue" type="number" min="0" max="30" value="2" style="' + f + '"><\/div>'
+    + '<div style="flex:1;"><label style="display:block;font-size:0.8rem;font-weight:700;">Priority<\/label><select id="tkPrio" style="' + f + '"><option value="HIGH">High<\/option><option value="MEDIUM">Medium<\/option><option value="LOW">Low<\/option><\/select><\/div><\/div>'
+    + '<div id="tkMsg" style="margin-top:10px;font-size:0.84rem;font-weight:700;"><\/div>'
+    + '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;"><button type="button" id="tkCancel" class="btn btn-outline btn-sm">Close<\/button><button type="button" id="tkGo" class="btn btn-sm" style="background:#6366f1;color:#fff;border:none;">Create task<\/button><\/div><\/div>';
+  document.body.appendChild(m);
+  var close = function() { m.remove(); };
+  document.getElementById('tkClose').addEventListener('click', close);
+  document.getElementById('tkCancel').addEventListener('click', close);
+  m.addEventListener('click', function(e) { if (e.target === m) close(); });
+  document.getElementById('tkGo').addEventListener('click', function() {
+    var go = this, msg = document.getElementById('tkMsg');
+    var subj = document.getElementById('tkSubject').value.trim();
+    if (!subj) { msg.style.color = '#991b1b'; msg.textContent = 'Give the task a title.'; return; }
+    go.disabled = true; go.textContent = 'Creating\u2026'; msg.textContent = '';
+    google.script.run
+      .withSuccessHandler(function(r) {
+        go.disabled = false; go.textContent = 'Create task';
+        msg.style.color = r && r.success ? (r.owner ? '#166534' : '#b45309') : '#991b1b';
+        msg.innerHTML = escapeHtml((r && r.message) || 'Something went wrong.') + (r && r.success && r.link ? ' <a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener">Open the deal<\/a>' : '');
+        if (r && r.success) go.style.display = 'none';
+      })
+      .withFailureHandler(function(e) { go.disabled = false; go.textContent = 'Create task'; msg.style.color = '#991b1b'; msg.textContent = (e && e.message) || String(e); })
+      .createJetGuideTask({ jlid: jlid, jetGuide: document.getElementById('tkGuide').value, subject: subj, body: document.getElementById('tkBody').value, dueDays: document.getElementById('tkDue').value, priority: document.getElementById('tkPrio').value,
+        performedBy: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : '' });
+  });
+};
+
+// ── The JetGuide task box: shown for every leave situation, with exactly what the task will say ───────────────────────────────
+function _migJgTaskText(r, mode) {
+  var v = function(id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+  var learner = v('learner') || v('jlid'), jlid = v('jlid'), oldT = v('oldTeacher'), newT = v('newTeacher'), reason = v('reasonOfMigration');
+  var teacher = (r && r.teacher) || newT || 'the new teacher';
+  var head = ['Learner: ' + learner + ' (' + jlid + ')', (oldT || newT) ? 'Migration: ' + (oldT || '?') + ' \u2192 ' + (newT || '?') : '', reason ? 'Reason: ' + reason : ''].filter(Boolean);
+  var dates = ((r && r.noticeLabels) || []).join('; ');
+  if (!r || !r.success) return { on: false, subject: 'Migration follow-up: ' + learner, body: head.join('\n') + '\n\nTo do: ' };
+  if (r.unreadable) return { on: false, subject: 'Check ' + teacher + '\u2019s leave: ' + learner, body: head.join('\n') + '\n\n' + (r.message || '') + '\nTo do: check ' + teacher + '\u2019s calendar for leave before the first classes.' };
+  if (r.level === 'bad') return { on: false, subject: 'Teacher on leave for the first class: ' + learner + ' \u2013 ' + teacher,
+    body: head.join('\n') + '\n\n' + (r.message || '') + '\nTo do: change the teacher, or delay the start' + (r.suggestedStart ? ' (first clear start: ' + r.suggestedStart + ')' : '') + ', then complete the migration.' };
+  if (r.level === 'warn') {
+    var groups = (typeof _migLeaveSlotsForSubmit === 'function') ? _migLeaveSlotsForSubmit() : [];
+    var slots = groups.map(function(g) { return g.options.join(' / '); }).filter(Boolean).join(' | ');
+    if (mode === 'slots' && slots) return { on: true, subject: 'Make-up: ' + learner + ' \u2013 ' + teacher + ' on leave (' + dates + ')',
+      body: head.join('\n') + '\n\n' + teacher + ' is on leave for: ' + dates + '. The parent was told by WhatsApp and email.\nSlots offered to the parent: ' + slots + '\n\nTo do: when the parent taps a slot, confirm it with ' + teacher + ' and book it.' };
+    return { on: false, subject: 'Class cancelled for leave: ' + learner + ' \u2013 ' + teacher + ' (' + dates + ')',
+      body: head.join('\n') + '\n\n' + teacher + ' is on leave for: ' + dates + '. The parent was told the class is cancelled. No make-up was offered.\nTo do: nothing, unless the parent asks.' };
+  }
+  return { on: false, subject: 'Migration follow-up: ' + learner, body: head.join('\n') + '\n\n' + (r.message || '') + '\nTo do: ' };
+}
+// the box itself (title, text, tick): drawn for every state of the leave panel
+function _migJgBoxHtml(r) {
+  var guide = ((document.getElementById('jetGuide') || {}).value || '').trim();
+  var t = _migJgTaskText(r, (document.getElementById('migLeaveMode') || {}).value || (r && r.makeup && r.makeup.any && !window._lvMultiClass ? 'slots' : 'none'));
+  var f = 'width:100%;box-sizing:border-box;border:1px solid rgba(100,116,139,0.35);border-radius:6px;padding:6px 8px;background:rgba(255,255,255,0.7);color:inherit;font-size:0.78rem;';
+  return '<div id="lvJgBox" style="margin-top:10px;border-top:1px dashed rgba(100,116,139,0.45);padding-top:8px;">'
+    + '<label style="display:flex;align-items:flex-start;gap:8px;font-size:0.82rem;font-weight:700;cursor:pointer;"><input type="checkbox" id="migLeaveTask"' + (t.on ? ' checked' : '') + ' style="margin-top:3px;" onchange="this.dataset.touched=\'1\'"> Create a HubSpot task for ' + (guide ? escapeHtml(guide) : 'the JetGuide') + '<\/label>'
+    + '<div style="font-size:0.72rem;margin:3px 0 4px 24px;opacity:0.85;">The task will say:<\/div>'
+    + '<div style="margin-left:24px;"><input id="lvJgTitle" readonly value="' + escapeHtml(t.subject) + '" style="' + f + 'font-weight:700;margin-bottom:4px;">'
+    + '<textarea id="lvJgBody" rows="5" readonly style="' + f + 'resize:vertical;">' + escapeHtml(t.body) + '<\/textarea>'
+    + '<a href="#" onclick="migJgEdit();return false;" style="font-size:0.74rem;">Edit the task text<\/a><\/div><\/div>';
+}
+window.migJgEdit = function() {
+  var ti = document.getElementById('lvJgTitle'), bo = document.getElementById('lvJgBody'), box = document.getElementById('lvJgBox');
+  if (ti) ti.readOnly = false; if (bo) bo.readOnly = false; if (box) box.dataset.edited = '1';
+  if (bo) bo.focus();
+};
+// when the choice above changes (what to offer, which slots), the text follows, until you have edited it yourself
+function _migJgRefresh() {
+  var box = document.getElementById('lvJgBox'), r = window._migLeave;
+  if (!box || !r) return;
+  var t = _migJgTaskText(r, (document.getElementById('migLeaveMode') || {}).value || 'none');
+  var cb = document.getElementById('migLeaveTask');
+  if (cb && cb.dataset.touched !== '1') cb.checked = t.on;
+  if (box.dataset.edited !== '1') {
+    var ti = document.getElementById('lvJgTitle'), bo = document.getElementById('lvJgBody');
+    if (ti) ti.value = t.subject; if (bo) bo.value = t.body;
+  }
+}
+document.addEventListener('change', function(e) { if (e.target && e.target.classList && e.target.classList.contains('lv-slot')) _migJgRefresh(); });
+// what the form sends: on/off and the exact text shown
+function _migJgTaskForSubmit() {
+  var cb = document.getElementById('migLeaveTask'), ti = document.getElementById('lvJgTitle'), bo = document.getElementById('lvJgBody');
+  if (!cb || !ti) return null;
+  return { on: !!cb.checked, subject: ti.value.trim(), body: bo ? bo.value : '', dueDays: 2, priority: 'HIGH' };
+}
 
 function _updateSessionGroupCET(sessionGroup, prefix) {
   if (prefix === 'migration') { try { _autoStartDate(); } catch (e) {} }
@@ -3127,7 +3351,13 @@ function submitMigrationForm(e) {
 
           // Also-email-parent (fallback while WhatsApp is down)
           sendEmailToParentAlso: document.getElementById('sendEmailToParentAlso') ? document.getElementById('sendEmailToParentAlso').checked : false,
-          parentEmailTargets: Array.from(document.querySelectorAll('input[name="emailContactTarget"]:checked')).map(cb => cb.value).filter(Boolean)
+          parentEmailTargets: Array.from(document.querySelectorAll('input[name="emailContactTarget"]:checked')).map(cb => cb.value).filter(Boolean),
+          leaveNotices: _migLeaveNoticesForSubmit(),
+          leaveSlots: _migLeaveSlotsForSubmit(),
+          leaveMode: ((document.getElementById('migLeaveMode') || {}).value || 'slots'),
+          leaveTask: !!(document.getElementById('migLeaveTask') && document.getElementById('migLeaveTask').checked),
+          jgTask: _migJgTaskForSubmit(),
+          leaveNoAvail: !!(window._migLeave && window._migLeave.makeup && window._migLeave.makeup.reason === 'no-availability')
       };
 
       const validation = validateMigrationData(migrationData);
@@ -3150,7 +3380,9 @@ function submitMigrationForm(e) {
         }
       }
 
-      showConfirm('Confirm Migration', "Migrate " + (migrationData.learner) + " to " + (migrationData.newTeacher) + "?", confirmed => {
+      var _lv = window._migLeave;
+      var _leaveWarn = (_lv && _lv.success && _lv.firstAffected) ? "\n\n\u26A0 " + _lv.message : ((migrationData.leaveNotices || []).length ? "\n\nThe parent will also be told that " + migrationData.leaveNotices.join('; ') + " is cancelled for the teacher's planned leave." : '');
+      showConfirm('Confirm Migration', "Migrate " + (migrationData.learner) + " to " + (migrationData.newTeacher) + "?" + _leaveWarn, confirmed => {
         if (confirmed) {
           var migrationTimelineSteps = getMigrationTimelineSteps(migrationData);
           var migRunId = 'mig_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
@@ -11519,6 +11751,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.80': [
+      "**Create a task for the JetGuide from the migration form**: the new Create task button (What happens when you submit) opens a small form with the JetGuide, title, notes (pre-filled with the learner, teachers, reason and, when there is a leave, the cancelled class and the slots offered), due days and priority, and creates the HubSpot task linked to the deal. If the JetGuide is not found the task is still created and clearly marked as not assigned. Every leave check situation also shows a task tick box with the exact title and text that will be created (editable).",
+    ],
+    'V10.79': [
+      "**WhatsApp make-up offer with buttons**: when one class is cancelled for the teacher’s leave and the teacher has open slots, the parent gets Slot 1 / Slot 2 / Slot 3 buttons (up to 3 slots, matching template for 1 or 2). With no open slot, several cancelled classes, or when you choose no make-up, they are just informed that the class is cancelled; nothing asks for preferences. A tap is recorded on the JetGuide’s task and the deal and the parent is thanked.",
+    ],
+    'V10.78': [
+      "**Leave check refinements**: it now checks the first 4 CLASSES (not 4 weeks), so 2 a week is 2 weeks and a fortnightly class reaches further ahead; it recommends choosing another teacher when 2 or more of the first 4 classes fall on leave or there is no clear start within 4 weeks; and auto migration puts a note on the ticket after 3 days on hold for a teacher’s leave so someone changes the teacher.",
+      "**Teachers with no availability on their calendar**: nothing is guessed. The panel says the teacher has no availability marked, the parent is asked for their preferences, you can type in a slot you agreed with the teacher, and the JetGuide task says to ask the teacher (or their TP manager) for 1-2 slots.",
+      "**Make-up slots and a JetGuide task for classes cancelled by teacher leave**: when a later class falls on the new teacher’s leave, the form finds up to 2 open slots of that teacher for the make-up (inside their availability hours, not on leave, not clashing with their other classes or the learner’s, and at hours a family can attend) and you can untick any before they go to the parent in the WhatsApp and email. With no open slot the parent is asked for their preferences instead. A HubSpot task is also created for the learner’s JetGuide to check the parent’s reply and arrange the make-up. Auto migration does the same.",
+      "**Teacher leave check for the first 4 classes**: when you pick the new teacher, class days and start date, the migration form checks the teacher's calendar (and the class schedule calendar) for 'On Leave' events, full-day or slot. If the FIRST class falls on leave it says so and offers 'Delay the start' to the first clear date (or choose another teacher). If a LATER class falls on leave it offers to tell the parent by WhatsApp and email which class is cancelled for the planned leave and ask for their make-up preferences. Auto migration holds when the first class is on leave (it runs by itself once that class is clear) and tells the parent about later cancelled classes.",
+    ],
     'V10.77': [
       "**Close the migration ticket by hand**: the new Close ticket button (What happens when you submit) fills the same ticket fields auto migration does (Migration slot status, Migration intervened by, Migration completed date), moves the ticket to Migration Completed, and re-reads it to prove it. It first shows what will be filled, keeps anything already on the ticket, and warns if no migration message or class booking is recorded for the learner.",
     ],

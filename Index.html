@@ -793,6 +793,7 @@
                       <button type="button" class="btn btn-outline" onclick="openManageBookingsModal((document.getElementById('jlid')||{}).value)" style="font-size:0.82rem;color:#dc2626;border-color:#fecaca;"><i class="fas fa-trash-alt"></i> Manage / Cancel Bookings</button>
                     </div>
                   </div>
+                  <div id="migLeaveCheck"></div>
                   <div id="bookClassesRemainingStatus" style="font-size:0.75rem;color:#64748b;margin-top:4px;"></div>
                   <div id="bookClassesSplitPreview" style="font-size:0.75rem;color:#6366f1;margin-top:2px;"></div>
                   <div style="margin-top:12px;">
@@ -1022,6 +1023,7 @@
                     <button type="button" class="mig-btn" onclick="migOpenHubspot('deal')" title="Open this learner's deal in HubSpot"><i class="fab fa-hubspot"></i> Open deal</button>
                     <button type="button" class="mig-btn" onclick="migOpenHubspot('ticket')" title="Open the migration ticket in HubSpot"><i class="fas fa-ticket-alt"></i> Open ticket</button>
                     <button type="button" class="mig-btn" onclick="migCloseTicket()" title="Fill the ticket fields and move it to Migration Completed, like auto migration does"><i class="fas fa-check-double"></i> Close ticket</button>
+                    <button type="button" class="mig-btn" onclick="migCreateTask()" title="Create a HubSpot task for this learner's JetGuide"><i class="fas fa-tasks"></i> Create task</button>
                   </div>
                 </aside>
               </div> <!-- End of formc-shell -->
