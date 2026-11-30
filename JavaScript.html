@@ -1574,18 +1574,18 @@ function _migRenderLeave(r, assumedTz) {
             }).join('') : '<em>no open slot found<\/em>') + '<\/div>';
           }).join('') + '<div style="font-size:0.72rem;margin-top:4px;opacity:0.85;">' + (window._lvMultiClass ? 'More than one class is cancelled, so no slot buttons are sent (a tap cannot say which class it answers): the parent is just informed.' : 'On WhatsApp each slot is a button the parent taps.') + '<\/div><\/div>';
     } else {
-      slotsHtml = '<div style="margin-top:8px;font-size:0.78rem;">' + escapeHtml((mk && mk.message) || 'No open slot was found.') + ' The parent is just informed that the class is cancelled; no make-up is offered.<\/div>';
+      slotsHtml = '<div id="lvNoSlotInfo" style="margin-top:8px;font-size:0.78rem;">' + escapeHtml((mk && mk.message) || 'No open slot was found.') + ' <span id="lvNoSlotNone">The parent is just informed that the class is cancelled; no make-up is offered.<\/span><span id="lvNoSlotSlots" style="display:none;font-weight:700;">Type the slot you agreed with the teacher below; it goes to the parent as the Slot 1 button.<\/span><\/div>';
     }
     // for a class with no slot (e.g. the teacher keeps no availability on the calendar) a slot you agreed with the teacher can be typed in (it is then offered as Slot 1)
     if (mk && mk.success && mk.groups) {
       slotsHtml += mk.groups.map(function(g, gi) {
-        return g.options.length ? '' : '<div style="margin-top:6px;font-size:0.78rem;"><span style="opacity:0.85;">Slot to offer for ' + escapeHtml(g.forLabel) + ' (optional, if you agreed one with ' + escapeHtml(r.teacher) + '):<\/span> <input type="text" class="lv-manual form-control" data-g="' + gi + '" placeholder="e.g. Mon 21 Dec, 4:00 PM" style="height:30px;max-width:260px;display:inline-block;"><\/div>';
+        return g.options.length ? '' : '<div class="lv-manual-row" style="display:none;margin-top:6px;font-size:0.78rem;"><span style="opacity:0.85;">Slot to offer for ' + escapeHtml(g.forLabel) + ' (optional, if you agreed one with ' + escapeHtml(r.teacher) + '):<\/span> <input type="text" class="lv-manual form-control" data-g="' + gi + '" placeholder="e.g. Mon 21 Dec, 4:00 PM" style="height:30px;max-width:260px;display:inline-block;"><\/div>';
       }).join('');
     }
     var guide = ((document.getElementById('jetGuide') || {}).value || '').trim();
     var defMode = (mk && mk.success && mk.any && !window._lvMultiClass) ? 'slots' : 'none';
     var modeHtml = '<div style="margin-top:8px;font-size:0.82rem;font-weight:700;">What to offer the parent<\/div>'
-      + '<select id="migLeaveMode" class="form-control" style="margin-top:3px;max-width:420px;height:34px;" onchange="migLeaveModeChanged()">'
+      + '<select id="migLeaveMode" class="form-control" style="margin-top:3px;max-width:100%;width:100%;height:auto;min-height:38px;padding:7px 10px;line-height:1.3;font-size:0.84rem;color:#0f172a;background:#fff;" onchange="migLeaveModeChanged()">'
       + '<option value="slots"' + (defMode === 'slots' ? ' selected' : '') + '>Offer open slots (buttons Slot 1, Slot 2, Slot 3)<\/option>'
       + '<option value="none">No make-up from our side \u2014 just inform<\/option><\/select>';
     var taskDefault = defMode === 'slots';
@@ -1606,6 +1606,10 @@ function _migRenderLeave(r, assumedTz) {
 window.migLeaveModeChanged = function() {
   var m = (document.getElementById('migLeaveMode') || {}).value;
   var blk = document.getElementById('lvSlotsBlock'); if (blk) blk.style.display = m === 'slots' ? '' : 'none';
+  var on = m === 'slots', q = function(id, v) { var e = document.getElementById(id); if (e) e.style.display = v ? '' : 'none'; };
+  q('lvNoSlotNone', !on); q('lvNoSlotSlots', on);
+  Array.prototype.forEach.call(document.querySelectorAll('.lv-manual-row'), function(e) { e.style.display = on ? '' : 'none'; });
+  if (on) { var f = document.querySelector('.lv-manual'); if (f) f.focus(); }
   _migJgRefresh();
 };
 window.migDelayStart = function(iso) {
@@ -1746,6 +1750,86 @@ function _migJgTaskForSubmit() {
   if (!cb || !ti) return null;
   return { on: !!cb.checked, subject: ti.value.trim(), body: bo ? bo.value : '', dueDays: 2, priority: 'HIGH' };
 }
+
+// ── Revoke a migration: back to the old teacher, ticket cancelled, parent told ──────────────────────────────────────────────────
+window.migRevoke = function() {
+  var val = function(id) { return ((document.getElementById(id) || {}).value || '').trim(); };
+  var jlid = val('jlid');
+  if (!jlid) { showToast('error', 'Learner', 'Load a learner (JLID) first.'); return; }
+  var typeEl = document.querySelector('input[name="migrationType"]:checked');
+  var cctc = !!(typeEl && typeEl.value === 'New Assignment');
+  var sessions = Array.from(document.querySelectorAll('#classSessionsContainer .class-session-group')).map(function(g) {
+    var d = g.querySelector('.class-day-select').value, h = g.querySelector('.class-hour-select').value, mi = g.querySelector('.class-minute-select').value, me = g.querySelector('.class-meridiem-select').value;
+    return (d && h && me) ? { day: d, time: h + ':' + (mi || '00') + ' ' + me, every: (g.querySelector('.class-repeat-select') || {}).value || 'weekly', repeat: (typeof _repeatOf === 'function') ? _repeatOf(g) : undefined } : null;
+  }).filter(Boolean);
+  var oldCourse = val('migOldCourse'), newCourse = (typeof migrationCourseSelect !== 'undefined' && migrationCourseSelect) ? migrationCourseSelect.value : '';
+  var oldM = document.getElementById('revokeModal'); if (oldM) oldM.remove();
+  var m = document.createElement('div');
+  m.id = 'revokeModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  var f = 'width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;background:var(--card-bg,#fff);color:inherit;font-size:0.86rem;';
+  var lab = 'display:block;margin-top:9px;font-size:0.78rem;font-weight:700;';
+  var oldT = (typeof oldTeacherSelect !== 'undefined' && oldTeacherSelect) ? oldTeacherSelect.value : '';
+  var newT = (typeof newTeacherSelect !== 'undefined' && newTeacherSelect) ? newTeacherSelect.value : '';
+  var startV = (typeof startDateInput !== 'undefined' && startDateInput) ? startDateInput.value : '';
+  m.innerHTML = '<div style="background:var(--card-bg,#fff);color:var(--text-primary,#0f172a);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">'
+    + '<div style="display:flex;align-items:center;"><div style="font-size:1.05rem;font-weight:800;flex:1;">Revoke this migration<\/div><button type="button" id="rvClose" style="border:none;background:transparent;font-size:1.3rem;cursor:pointer;color:inherit;">&times;<\/button><\/div>'
+    + '<div style="font-size:0.8rem;opacity:0.85;margin-top:4px;">The learner goes back to the old teacher, the ticket is cancelled (reason: Current Teacher Upskilled) and the parent is told. Nothing changes until you press Revoke now.<\/div>'
+    + '<div style="display:flex;gap:10px;"><div style="flex:1;"><label style="' + lab + '">Back to teacher (old)<\/label><input id="rvReturn" style="' + f + '" value="' + escapeHtml(oldT) + '"><\/div>'
+    + '<div style="flex:1;"><label style="' + lab + '">Leaving teacher (new)<\/label><input id="rvRemove" style="' + f + '" value="' + escapeHtml(newT) + '"><\/div><\/div>'
+    + '<label style="' + lab + 'display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="checkbox" id="rvCctc"' + (cctc ? ' checked' : '') + '> CCTC: the learner stays on the NEW course, with the old teacher<\/label>'
+    + '<label style="' + lab + '">Course for the classes<\/label><input id="rvCourse" style="' + f + '" value="' + escapeHtml(cctc ? (newCourse || oldCourse) : (oldCourse || newCourse)) + '">'
+    + '<div style="display:flex;gap:10px;"><div style="flex:1;"><label style="' + lab + '">Classes to book<\/label><input id="rvTotal" type="number" min="1" max="60" style="' + f + '" value="' + escapeHtml(val('bookClassesNumEvents') || '12') + '"><\/div>'
+    + '<div style="flex:1;"><label style="' + lab + '">Start date<\/label><input id="rvStart" type="date" style="' + f + '" value="' + escapeHtml(startV) + '"><\/div><\/div>'
+    + '<div style="font-size:0.78rem;margin-top:6px;">Class days and times (from the form): <b>' + (sessions.length ? escapeHtml(sessions.map(function(s) { return s.day.slice(0, 3) + ' ' + s.time; }).join(', ')) : 'none yet – fill them in above') + '<\/b><\/div>'
+    + '<label style="' + lab + 'display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="checkbox" id="rvSkip"> Skip booking (the old teacher already has the right classes)<\/label>'
+    + '<div id="rvResult" style="margin-top:12px;font-size:0.84rem;"><\/div>'
+    + '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;"><button type="button" id="rvCancel" class="btn btn-outline btn-sm">Close<\/button><button type="button" id="rvCheck" class="btn btn-outline btn-sm">Check first<\/button><button type="button" id="rvGo" class="btn btn-sm" style="background:#dc2626;color:#fff;border:none;" disabled>Revoke now<\/button><\/div><\/div>';
+  document.body.appendChild(m);
+  var q = function(id) { return document.getElementById(id); };
+  var close = function() { m.remove(); };
+  q('rvClose').addEventListener('click', close); q('rvCancel').addEventListener('click', close);
+  var tzEl = document.getElementById('migrationTimezone');
+  var read = function() {
+    var o = { jlid: jlid, learner: val('learner'), returnTeacher: q('rvReturn').value, removeTeacher: q('rvRemove').value, cctc: q('rvCctc').checked, course: q('rvCourse').value.trim(),
+      totalClasses: q('rvTotal').value, startDate: q('rvStart').value, iana: tzEl ? tzEl.value : '', classSessions: sessions, skipBooking: q('rvSkip').checked,
+      performedBy: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : '' };
+    var ph = Array.from(m.querySelectorAll('.rv-phone')), em = Array.from(m.querySelectorAll('.rv-email'));
+    if (ph.length || em.length) { o.phones = ph.filter(function(c) { return c.checked; }).map(function(c) { return c.value; }); o.emails = em.filter(function(c) { return c.checked; }).map(function(c) { return c.value; }); }
+    return o;
+  };
+  var li = function(txt, col, icon) { return '<div style="color:' + col + ';margin:3px 0;">' + icon + ' ' + escapeHtml(txt) + '<\/div>'; };
+  q('rvCheck').addEventListener('click', function() {
+    var btn = this; btn.disabled = true; btn.textContent = 'Checking…'; q('rvGo').disabled = true; q('rvResult').innerHTML = '';
+    google.script.run.withSuccessHandler(function(r) {
+      btn.disabled = false; btn.textContent = 'Check again';
+      var h = '';
+      if (!r) { q('rvResult').innerHTML = li('No answer from the server.', '#991b1b', '⚠'); return; }
+      (r.checks || []).forEach(function(c) { h += li(c, '#166534', '✓'); });
+      (r.warnings || []).forEach(function(c) { h += li(c, '#b45309', '⚠'); });
+      (r.blocks || []).forEach(function(c) { h += li(c, '#991b1b', '✗'); });
+      if (!r.checks && !r.blocks) h += li(r.message || 'Something went wrong.', '#991b1b', '✗');
+      if (r.contacts || r.emails) {
+        h += '<div style="margin-top:8px;font-weight:700;">The parent will be told on (untick to skip):<\/div>';
+        (r.contacts || []).forEach(function(c) { h += '<label style="display:block;margin:2px 0;cursor:pointer;"><input type="checkbox" class="rv-phone" value="' + escapeHtml(c.number) + '" checked> WhatsApp ' + escapeHtml(c.number) + (c.label ? ' (' + escapeHtml(c.label) + ')' : '') + '<\/label>'; });
+        (r.emails || []).forEach(function(e) { h += '<label style="display:block;margin:2px 0;cursor:pointer;"><input type="checkbox" class="rv-email" value="' + escapeHtml(e) + '" checked> Email ' + escapeHtml(e) + '<\/label>'; });
+        if (r.removeTeacherEmail) h += '<div style="margin-top:6px;">' + escapeHtml(q('rvRemove').value) + ' (the leaving teacher) is told by email: ' + escapeHtml(r.removeTeacherEmail) + '<\/div>';
+      }
+      q('rvResult').innerHTML = h;
+      q('rvGo').disabled = !r.success;
+    }).withFailureHandler(function(e) { btn.disabled = false; btn.textContent = 'Check first'; q('rvResult').innerHTML = li((e && e.message) || String(e), '#991b1b', '✗'); }).previewMigrationRevoke(read());
+  });
+  q('rvGo').addEventListener('click', function() {
+    if (!confirm('Revoke this migration now? Future classes with ' + q('rvRemove').value + ' are cancelled and the parent is told.')) return;
+    var btn = this; btn.disabled = true; btn.textContent = 'Revoking…'; q('rvCheck').disabled = true;
+    google.script.run.withSuccessHandler(function(r) {
+      btn.style.display = 'none'; q('rvCheck').style.display = 'none';
+      var h = li((r && r.message) || 'No answer.', r && r.success ? '#166534' : '#991b1b', r && r.success ? '✓' : '⚠');
+      ((r && r.steps) || []).forEach(function(s) { h += li(s.label + ': ' + s.status + (s.detail ? ' — ' + s.detail : ''), s.status === 'failed' ? '#991b1b' : (s.status === 'skipped' ? '#64748b' : '#166534'), s.status === 'failed' ? '✗' : (s.status === 'skipped' ? '–' : '✓')); });
+      q('rvResult').innerHTML = h;
+    }).withFailureHandler(function(e) { btn.disabled = false; btn.textContent = 'Revoke now'; q('rvCheck').disabled = false; q('rvResult').innerHTML = li((e && e.message) || String(e), '#991b1b', '✗'); }).runMigrationRevoke(read());
+  });
+};
 
 function _updateSessionGroupCET(sessionGroup, prefix) {
   if (prefix === 'migration') { try { _autoStartDate(); } catch (e) {} }
@@ -11751,6 +11835,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.85': [
+      "**Revoke migration**: the old teacher not being upskilled for the course is now only a warning, no longer a blocker.",
+    ],
+    'V10.84': [
+      "**Revoke a migration**: the new Revoke migration button (What happens when you submit) puts the learner back with the old teacher. It books the classes with the old teacher first (for CCTC on the new course, after checking the old teacher is upskilled), cancels the leaving teacher's future classes only, moves the ticket to Migration Cancelled with reason Current Teacher Upskilled, messages every contact on the deal by WhatsApp and email with a delivery report, and emails the leaving teacher. A Check first step shows everything before anything changes.",
+    ],
+    'V10.83': [
+      "**Close ticket by hand**: no note is added to the ticket any more; it only fills the fields and moves the ticket to Completed.",
+    ],
+    'V10.82': [
+      "**Parent fallback email**: the broken symbols in front of Class Schedule, New Teacher, New Course and Join Zoom Meeting are removed.",
+    ],
+    'V10.81': [
+      "**Leave panel fixes**: the What to offer the parent dropdown is readable. Choosing Offer open slots when the teacher has no open slot now opens a box to type the slot you agreed with the teacher (sent as the Slot 1 button).",
+    ],
     'V10.80': [
       "**Create a task for the JetGuide from the migration form**: the new Create task button (What happens when you submit) opens a small form with the JetGuide, title, notes (pre-filled with the learner, teachers, reason and, when there is a leave, the cancelled class and the slots offered), due days and priority, and creates the HubSpot task linked to the deal. If the JetGuide is not found the task is still created and clearly marked as not assigned. Every leave check situation also shows a task tick box with the exact title and text that will be created (editable).",
     ],

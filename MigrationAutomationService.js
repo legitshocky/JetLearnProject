@@ -1304,11 +1304,6 @@ var MIG_AUTO = (function() {
       out.message = out.success
         ? 'Ticket closed and checked: ' + out.final.stageName + ' \u00B7 ' + out.final.slotStatus + ' \u00B7 ' + out.final.intervenedBy + ' \u00B7 completed ' + out.final.completedDate + '.'
         : 'NOT fully done: after the change HubSpot shows stage "' + out.final.stageName + '"' + (!out.final.slotStatus ? ', slot status empty' : '') + (!out.final.intervenedBy ? ', intervened-by empty' : '') + (!out.final.completedDate ? ', completed date empty' : '') + '. Open the ticket and check.';
-      try {
-        _addTicketNote(info.ticketId, (out.success ? '\u2705' : '\u26A0') + ' Ticket closed from the migration page by ' + (opts.performedBy || 'a team member') + '.\n'
-          + 'Slot status: ' + (out.final.slotStatus || '-') + ' | Intervened by: ' + (out.final.intervenedBy || '-') + ' | Completed: ' + (out.final.completedDate || '-')
-          + '\n' + (info.checks || []).map(function(c) { return (c.ok ? '\u2705 ' : '\u26A0 ') + c.text; }).join('\n'));
-      } catch (ne) { Logger.log('[MIG_AUTO] close note failed: ' + ne.message); }
       try { logAction('Migration Ticket Closed', out.jlid, '', '', '', '', out.success ? 'Success' : 'Partial Success', out.message, '', opts.performedBy || ''); } catch (le) {}
       return out;
     } catch (e) {
@@ -1318,7 +1313,35 @@ var MIG_AUTO = (function() {
     }
   }
 
-  return { run: run, runForJlid: runForJlid, verifyForJlid: verifyForJlid, listReady: listReady, closeInfo: closeInfo, closeTicket: closeTicket };
+  // Migration revoked: the ticket goes to Migration Cancelled with a reason. dry = only look. Re-reads the ticket to prove it.
+  function cancelTicket(jlid, reason, dry) {
+    var out = { success: false, jlid: String(jlid || '').trim() };
+    try {
+      if (!out.jlid) { out.message = 'Load a learner first.'; return out; }
+      var f = _latestTicket(out.jlid);
+      if (f.error) { out.message = f.error; return out; }
+      var t = f.ticket, p = t.properties || {};
+      out.ticketId = t.id; out.stage = p.hs_pipeline_stage || ''; out.stageName = STAGE_LABEL[out.stage] || out.stage;
+      out.link = 'https://app.hubspot.com/contacts/7729491/record/0-5/' + t.id;
+      if (STAGE.CANCELLED.indexOf(out.stage) !== -1) { out.success = true; out.already = true; out.message = 'The ticket is already cancelled. Nothing was changed.'; return out; }
+      if (dry) { out.success = true; out.message = 'The ticket would be moved to Migration Cancelled.'; return out; }
+      var pr = _patchTicketProps(t.id, { reason_for_migration_cancellation: reason, mig_auto_error: '' });
+      if (!pr.ok) { out.message = 'HubSpot would not save the cancellation reason (HTTP ' + pr.code + (pr.body ? ': ' + pr.body : '') + '). The ticket was not cancelled.'; return out; }
+      var st = _patchTicketStage(t.id, STAGE.CANCELLED[0]);
+      if (!st.ok) { out.message = 'The reason was saved, but HubSpot would not move the ticket to Migration Cancelled (HTTP ' + st.code + (st.body ? ': ' + st.body : '') + '). Move it by hand.'; return out; }
+      var after = _readTicket(t.id), ap = (after && after.properties) || {};
+      out.success = STAGE.CANCELLED.indexOf(ap.hs_pipeline_stage) !== -1;
+      out.message = out.success ? 'Ticket moved to Migration Cancelled (reason: ' + reason + '), checked in HubSpot.' : 'NOT fully done: after the change HubSpot still shows stage "' + (STAGE_LABEL[ap.hs_pipeline_stage] || ap.hs_pipeline_stage) + '". Check the ticket.';
+      try { logAction('Migration Ticket Cancelled', out.jlid, '', '', '', '', out.success ? 'Success' : 'Partial Success', out.message, reason, ''); } catch (le) {}
+      return out;
+    } catch (e) {
+      Logger.log('[MIG_AUTO] cancelTicket: ' + e.message);
+      out.message = e.message;
+      return out;
+    }
+  }
+
+  return { run: run, runForJlid: runForJlid, verifyForJlid: verifyForJlid, listReady: listReady, closeInfo: closeInfo, closeTicket: closeTicket, cancelTicket: cancelTicket };
 
 })();
 

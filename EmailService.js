@@ -1350,10 +1350,9 @@ function sendMigrationParentFallbackEmail(jlid, migrationContext, performedBy, e
 function _waTextToHtml(text) {
   var t = String(text || '').replace(/\r\n?/g, '\n');
   t = t.replace(/[\u200B-\u200D\uFEFF]/g, '');
-  t = t.replace(/^[\uFFFD ]*(Class Schedule)/gim, '\uD83D\uDCC5 $1')
-       .replace(/^[\uFFFD ]*(Join Zoom Meeting)/gim, '\uD83D\uDD17 $1')
-       .replace(/^[\uFFFD ]*(Meeting Link)/gim, '\uD83D\uDD17 $1');
-  t = t.replace(/\uFFFD+/g, '').replace(/[ \t]+\n/g, '\n');
+  // emoji that arrive broken (U+FFFD, lone surrogates, stray symbols) are dropped, no icons are added
+  t = t.replace(/^[^A-Za-z0-9\n*_]*(Class Schedule|New Teacher|New Course|Join Zoom Meeting|Meeting Link)/gim, '$1');
+  t = t.replace(/�+/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[ \t]+\n/g, '\n');
   t = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   t = t.replace(/(https?:\/\/[^\s<]+?)([.,;:!?)]*)(?=\s|$)/g, '<a href="$1" style="color:#4f46e5;font-weight:600;word-break:break-all;">$1</a>$2');
   t = t.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<strong>$2</strong>')
