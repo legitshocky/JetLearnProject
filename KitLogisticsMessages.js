@@ -284,6 +284,10 @@ function sendKitLogisticsMessage(p) {
       } catch (ee) { Logger.log('[KitLogistics] emails: ' + ee.message); }
     }
 
+    // typed in the window, for this send only
+    (p.extraPhones || []).forEach(addPhone);
+    (p.extraEmails || []).forEach(function(e) { e = String(e || '').trim(); if (e && isValidEmail(e) && !seenE[e.toLowerCase()]) { seenE[e.toLowerCase()] = true; emails.push(e); } });
+
     var out = { success: false, wati: { attempted: sendWati, sent: 0, failed: 0, errors: [] }, email: { attempted: sendEmail, sent: false, message: '' } };
 
     if (sendWati) {

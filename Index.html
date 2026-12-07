@@ -579,6 +579,7 @@
                       </div>
                       <div class="form-group"><label for="onboardingLearnerName" class="form-label">Learner's Full Name</label><input type="text" id="onboardingLearnerName" class="form-control" placeholder="Enter full name" required></div>
                       <div class="form-group"><label for="onboardingAge" class="form-label">Age</label><input type="number" id="onboardingAge" class="form-control" placeholder="Enter learner's age"></div>
+                      <div id="onbContactCheck" class="form-group full-width" style="margin:0;"></div>
                       <div class="form-group full-width"><label for="onboardingSpecialNeeds" class="form-label">Special Needs (if any)</label><textarea id="onboardingSpecialNeeds" class="form-control" rows="3" placeholder="Enter any special needs or notes"></textarea></div>
                     </div>
                   </div>
@@ -604,6 +605,15 @@
 
                   <div class="form-actions"><button type="submit" class="btn btn-primary" id="submitOnboarding"><i class="fas fa-paper-plane"></i> Send Onboarding Email</button></div>
                 </div>
+              <aside class="mig-summary">
+                <div class="mig-sum-title">What happens when you submit</div>
+                <p class="mig-sum-hint">Checked live from the form.</p>
+                <ul id="onbSummaryList" class="mig-list"></ul>
+                <div class="mig-sum-btns">
+                  <button type="button" class="mig-btn mig-pri" onclick="document.getElementById('submitOnboarding').click()"><i class="fas fa-paper-plane"></i> Send Onboarding Email</button>
+                  <button type="button" class="mig-btn" onclick="onbOpenDeal()" title="Find this learner's deal in HubSpot"><i class="fab fa-hubspot"></i> Open deal</button>
+                </div>
+              </aside>
               </div>
             </form>
           </div>
@@ -1040,6 +1050,8 @@
                       <i class="fab fa-whatsapp"></i> Review WA
                   </button>
 
+                  <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;" title="After the migration is done, close the ticket as the Close ticket button does. It is only closed when messages were delivered and classes are booked."><input type="checkbox" id="migCloseTicketToo" checked> Close the ticket when done</label>
+
                   <!-- Main Submit -->
                   <button type="submit" class="btn btn-primary" id="submitMigration">
                       <i class="fas fa-paper-plane"></i> Submit Migration
@@ -1200,8 +1212,9 @@
                     <div class="form-group"><label for="onboardingParentLearnerName" class="form-label">Learner Name</label><input type="text" id="onboardingParentLearnerName" class="form-control" required></div>
                     <div class="form-group"><label for="onboardingParentAge" class="form-label">Age</label><input type="number" id="onboardingParentAge" class="form-control" placeholder="Enter learner's age"></div>
                     <div class="form-group"><label for="onboardingParentName" class="form-label">Parent Name</label><input type="text" id="onboardingParentName" class="form-control" required></div>
-                    <div class="form-group"><label for="onboardingParentRecipientEmail" class="form-label">Parent Email</label><input type="email" id="onboardingParentRecipientEmail" class="form-control" required></div>
+                    <div class="form-group"><label for="onboardingParentRecipientEmail" class="form-label">Parent Email</label><input type="email" id="onboardingParentRecipientEmail" class="form-control" required><div id="opExtra"></div></div>
                     <div class="form-group"><label for="onboardingParentContact" class="form-label">Parent Contact</label><input type="text" id="onboardingParentContact" class="form-control" placeholder="+44..." required></div>
+                    <div id="opContactCheck" style="grid-column:1/-1;"></div>
                     <div class="form-group"><label for="onboardingParentCourse" class="form-label">Course</label><select id="onboardingParentCourse" class="form-control form-select" required></select></div>
                     <div class="form-group"><label for="onboardingParentTeacher" class="form-label">Teacher</label><select id="onboardingParentTeacher" class="form-control form-select" required></select></div>
                     <div class="form-group" style="grid-column: span 1;"></div> <!-- Empty spacer -->
@@ -1368,6 +1381,16 @@
             </div>
                 </div>
                 </div>
+              <aside class="mig-summary">
+                <div class="mig-sum-title">What happens when you submit</div>
+                <p class="mig-sum-hint">Checked live from the form.</p>
+                <ul id="opSummaryList" class="mig-list"></ul>
+                <div class="mig-sum-btns">
+                  <button type="button" class="mig-btn mig-pri" onclick="handleEmailAction('onboardingParent')"><i class="fas fa-paper-plane"></i> Send Email</button>
+                  <button type="button" class="mig-btn" onclick="getAndRenderEmailPreview('onboardingParent')"><i class="fas fa-eye"></i> Review</button>
+                  <button type="button" class="mig-btn" onclick="openOnboardingDeal()" title="Open this learner's deal in HubSpot"><i class="fab fa-hubspot"></i> Open deal</button>
+                </div>
+              </aside>
                 </div>
 
                 <div class="form-actions">
@@ -1418,7 +1441,7 @@
                       </div>
                       <div class="form-group">
                           <label for="minecraftRecipientEmail" class="form-label">Recipient Email</label>
-                          <input type="email" id="minecraftRecipientEmail" class="form-control" placeholder="Enter recipient email" required>
+                          <input type="email" id="minecraftRecipientEmail" class="form-control" placeholder="Enter recipient email" required><div id="mcExtra"></div>
                       </div>
                       <div class="form-group">
                           <label for="minecraftParentName" class="form-label">Parent Name</label>
@@ -1489,7 +1512,7 @@
                       </div>
                       <div class="form-group">
                           <label for="robloxRecipientEmail" class="form-label">Recipient Email</label>
-                          <input type="email" id="robloxRecipientEmail" class="form-control" placeholder="Enter recipient email" required>
+                          <input type="email" id="robloxRecipientEmail" class="form-control" placeholder="Enter recipient email" required><div id="rbExtra"></div>
                       </div>
                       <div class="form-group">
                           <label for="robloxParentName" class="form-label">Parent Name</label>
@@ -2146,7 +2169,7 @@
 
               <div class="form-grid">
                   <div class="form-group"><label class="form-label">Parent Name</label><input type="text" id="renewalParentName" class="form-control" required></div>
-                  <div class="form-group"><label class="form-label">Parent Email</label><input type="email" id="renewalParentEmail" class="form-control" required></div>
+                  <div class="form-group"><label class="form-label">Parent Email</label><input type="email" id="renewalParentEmail" class="form-control" required><div id="renExtra"></div></div>
                   <div class="form-group"><label class="form-label">Subscription Plan (Product)</label><select id="renewalPlanName" class="form-control form-select" required></select></div>
                   <div class="form-group"><label class="form-label">Currency</label><input type="text" id="renewalCurrency" class="form-control" readonly></div>
               </div>
@@ -5330,6 +5353,8 @@
           <label for="gcSendEmail" style="font-size:0.82rem;color:#475569;cursor:pointer;">Also email the parent the gift-wrapped gift card note</label>
         </div>
 
+        <div id="gcExtra" style="margin-top:10px;"></div>
+
         <div id="gcModalError" style="display:none;margin-top:12px;padding:10px 14px;background:#fef2f2;border-radius:8px;color:#ef4444;font-size:0.82rem;"></div>
       </div>
       <div style="padding:14px 22px;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;">
@@ -5388,6 +5413,7 @@
         <div>
           <label class="form-label" style="font-size:0.8rem;">Parent Email <span style="color:#ef4444;">*</span></label>
           <input type="email" id="bcParentEmail" class="form-control" placeholder="parent@email.com" style="height:40px;">
+          <div id="bcExtra"></div>
         </div>
         <div>
           <label class="form-label" style="font-size:0.8rem;">Parent Name</label>

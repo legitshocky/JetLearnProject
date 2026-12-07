@@ -249,6 +249,9 @@ function addGiftCardEntry(data) {
               ];
               var wr = sendWatiMessage(parentPhone, templateName, watiParams);
               watiResult = wr;
+              _gcExtraPhones(data.extraPhones, parentPhone).forEach(function(ph) {
+                try { sendWatiMessage(ph, templateName, watiParams); } catch (xe) { Logger.log('[GiftCard] extra number ' + ph.slice(-4) + ': ' + xe.message); hsWarning = (hsWarning ? hsWarning + '; ' : '') + 'WhatsApp to the added number ending ' + ph.slice(-4) + ' failed'; }
+              });
               if (wr && wr.result) {
                 sheet.getRange(writeRow, GC_COL.ISSUED_SENT_AT).setValue(new Date());
               }
@@ -269,7 +272,7 @@ function addGiftCardEntry(data) {
     // ── Email — issued (after the row exists so the template reads the saved values) ──
     var emailResult = null;
     if (data.sendEmail && jlid) {
-      emailResult = gcSendIssuedEmail(writeRow, jlid, gcType, data.occasion, data.offerName);
+      emailResult = gcSendIssuedEmail(writeRow, jlid, gcType, data.occasion, data.offerName, data.extraEmails);
     }
 
     _gcMarkRequestIssued(jlid);
@@ -282,7 +285,19 @@ function addGiftCardEntry(data) {
 
 // ── SEND ASK MESSAGE ──────────────────────────────────────────────────────────
 // Sends migration_amz_giftvoucher_ to the parent to ask about gift card preference
-function gcSendAskMessage(jlid, occasionId, offerName, who) {
+function _gcExtraPhones(list, primary) {
+  var seen = {};
+  seen[String(primary || '').slice(-10)] = true;
+  return (list || []).map(function(x) { return String(x || '').replace(/\D/g, ''); })
+    .filter(function(x) { var k = x.slice(-10); if (x.length < 8 || seen[k]) return false; seen[k] = true; return true; });
+}
+
+function _gcWithExtraEmails(emails, extras) {
+  (extras || []).forEach(function(e) { e = String(e || '').trim(); if (e && isValidEmail(e) && emails.indexOf(e) === -1) emails.push(e); });
+  return emails;
+}
+
+function gcSendAskMessage(jlid, occasionId, offerName, who, extraPhones) {
   try {
     if (!jlid) return { success: false, message: 'JLID required' };
     var hs = fetchHubspotByJlid(jlid);
@@ -295,6 +310,7 @@ function gcSendAskMessage(jlid, occasionId, offerName, who) {
     var wr = sendWatiMessage(parentPhone, 'migration_amz_giftvoucher_', [
       { name: 'Parent', value: parentName }
     ]);
+    _gcExtraPhones(extraPhones, parentPhone).forEach(function(ph) { sendWatiMessage(ph, 'migration_amz_giftvoucher_', [{ name: 'Parent', value: parentName }]); });
     Logger.log('[GiftCard] gcSendAskMessage jlid=' + jlid + ' phone=' + parentPhone + ' result=' + JSON.stringify(wr));
     var rec = gcRecordRequest(jlid, 'WhatsApp', occasionId, offerName, who, hs.data);
     return { success: true, phone: parentPhone, watiResult: wr, parentName: parentName, tracked: !!(rec && rec.success), reminder: !!(rec && rec.reminder) };
@@ -465,14 +481,14 @@ function _gcSiteLinks(jlid) {
 }
 
 // Asks the parent for their Amazon website + the email on their Amazon account.
-function gcSendAskEmail(jlid, occasionId, offerName, who) {
+function gcSendAskEmail(jlid, occasionId, offerName, who, extraEmails) {
   try {
     jlid = String(jlid || '').trim().toUpperCase();
     if (!jlid) return { success: false, message: 'JLID required' };
     var hs = fetchHubspotByJlid(jlid, true);
     if (!hs || !hs.success || !hs.data) return { success: false, message: 'Deal not found for ' + jlid };
 
-    var emails = _gcParentEmails(hs.data);
+    var emails = _gcWithExtraEmails(_gcParentEmails(hs.data), extraEmails);
     if (!emails.length) return { success: false, message: 'No valid parent email for ' + jlid };
 
     var occ = _gcOccasion(occasionId, offerName);
@@ -596,7 +612,7 @@ function gcGetAmazonDetails(jlid, parentEmails, parentPhone) {
 }
 
 // Sends the gift-wrapped "your gift card is here" email for a recorded sheet row.
-function gcSendIssuedEmail(rowIndex, jlid, gcType, occasionId, offerName) {
+function gcSendIssuedEmail(rowIndex, jlid, gcType, occasionId, offerName, extraEmails) {
   try {
     jlid = String(jlid || '').trim().toUpperCase();
     if (!jlid) return { success: false, message: 'JLID required' };
@@ -610,6 +626,7 @@ function gcSendIssuedEmail(rowIndex, jlid, gcType, occasionId, offerName) {
     if (!hs || !hs.success || !hs.data) return { success: false, message: 'Deal not found for ' + jlid };
     var emails = _gcParentEmails(hs.data);
     if (!emails.length && isValidEmail(rowEmail)) emails = [rowEmail];
+    emails = _gcWithExtraEmails(emails, extraEmails);
     if (!emails.length) return { success: false, message: 'No valid parent email for ' + jlid };
 
     var site = _gcResolveSite(r[GC_COL.WEBSITE - 1]);

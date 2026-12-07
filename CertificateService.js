@@ -241,6 +241,13 @@ function _resolveAllCertEmails(jlid, fallbackEmail) {
   return deduped.length ? deduped.join(',') : fallbackEmail;
 }
 
+// Adds the emails typed on the certificates page to the ones found for the learner.
+function _certWithExtras(list, extras) {
+  var all = String(list || '').split(',').concat(extras || []).map(function(e) { return String(e || '').trim(); });
+  var seen = {};
+  return all.filter(function(e) { var k = e.toLowerCase(); if (!e || !isValidEmail(e) || seen[k]) return false; seen[k] = true; return true; }).join(',');
+}
+
 // ── HTML/PDF certificate generation — replaces the Slides-based pipeline's
 // distortion/cropping problems entirely. Renders a plain HTML page at the
 // artwork's true 2048x1447px size (no page-shape constraint like Slides
@@ -1614,7 +1621,7 @@ function sendBulkCertificates(data) {
     + '</td></tr></table>';
 
     // ── Send — to every contact email on the deal, not just the one passed in ──
-    GmailApp.sendEmail(_resolveAllCertEmails(jlid, parentEmail), subject, '', {
+    GmailApp.sendEmail(_certWithExtras(_resolveAllCertEmails(jlid, parentEmail), data.extraEmails), subject, '', {
       htmlBody   : htmlBody,
       attachments: blobs,
       name       : 'JetLearn',

@@ -888,6 +888,27 @@ function _kitComputeNudgeTier(moduleStartDateStr) {
 // getAddressFormLink() (LearnerAddressFormService.js). Falls back to the older
 // free-text 'migration_address_template' if the new 'kit_address_request_link'
 // WATI template hasn't been approved yet in the WATI dashboard.
+// Makey Makey needs household materials bought by the parent: send the list (PDF is attached to the WATI template)
+// when we first ask for the address, send the kit, or ask them to buy it. ONE TIME ONLY per learner and number. Never blocks the main message.
+function sendMakeyMaterialsList(phone, parentName, learnerName, kitName) {
+  try {
+    if (!phone || !/makey/i.test(String(kitName || ''))) return false;
+    var store = PropertiesService.getScriptProperties();
+    var key = 'MAKEY_LIST_' + String(phone).replace(/\D/g, '').slice(-10) + '_' + String(learnerName || '').trim().toLowerCase();
+    if (store.getProperty(key)) return false;
+    var res = sendWatiMessage(phone, 'migration_makey_makey_requirement', [
+      { name: 'Parent',  value: String(parentName || 'Parent') },
+      { name: 'Learner', value: String(learnerName || 'your child') }
+    ]);
+    if (res && res.success === false) { Logger.log('[Makey list] not sent: ' + (res.error || res.message || '')); return false; }
+    store.setProperty(key, new Date().toISOString());
+    return true;
+  } catch (e) {
+    Logger.log('[Makey list] ' + e.message);
+    return false;
+  }
+}
+
 function sendKitAddressLinkWhatsApp(phone, parentName, kitName, jlid, learnerName, useHsForm) {
   try {
     var linkRes = getAddressFormLink(jlid, learnerName, useHsForm);
@@ -976,7 +997,7 @@ function sendKitAddressVerifyRequest(jlid, rowIndex) {
     var wRes = null;
     phonesToMessage.forEach(function(p) {
       var res = sendKitAddressReconfirmWhatsApp(p, d.parentName || '', kitName, existingAddress);
-      if (res && res.success) anySent = true;
+      if (res && res.success) { anySent = true; sendMakeyMaterialsList(p, d.parentName, d.learnerName, kitName); }
       if (!wRes) wRes = res;
     });
     if (!anySent) return { success: false, message: 'WATI send failed: ' + (wRes && wRes.error ? wRes.error : 'Unknown') };
@@ -1343,7 +1364,7 @@ function requestKitDeliveryAddress(jlid, kitName, rowIndex, useHsForm, force, mo
       var res = existingAddrStr
         ? sendKitAddressReconfirmWhatsApp(p, parentName, kitName, existingAddrStr)
         : sendKitAddressLinkWhatsApp(p, parentName, kitName, jlid, learnerName, useHsForm);
-      if (res && res.success) anyWatiSent = true;
+      if (res && res.success) { anyWatiSent = true; sendMakeyMaterialsList(p, parentName, learnerName, kitName); }
       if (!wRes) wRes = res; // keep first result for the error message below
     });
 
@@ -3314,6 +3335,7 @@ function addKitEntry(data) {
                 { name: 'Address',       value: deliveryAddrStr   }
               ]);
               watiSent = true;
+              sendMakeyMaterialsList(kitPhone, kitParentName, data.learnerName || kd.learnerName, data.kit);
             } catch(we) { Logger.log('[addKitEntry] WATI error: ' + we.message); }
           }
 

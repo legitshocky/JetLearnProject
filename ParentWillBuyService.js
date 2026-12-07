@@ -336,6 +336,7 @@ function _sendPWBMessage(sheet, sheetRow, templateName, sentAtCol, phone, rowDat
   var result = sendWatiMessage(phone, templateName, params);
   Logger.log('[PWB] WATI result: ' + JSON.stringify(result));
   sheet.getRange(sheetRow, sentAtCol).setValue(new Date());
+  if (templateName === 'migration_parent_will_buy_kit') sendMakeyMaterialsList(phone, rowData.parentName, rowData.learnerName, rowData.kitName);
 }
 
 // ── Shared escalation email sender (used by manual trigger only) ─────────

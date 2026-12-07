@@ -1098,9 +1098,148 @@ window.migAddContactEmail = function() {
   inp.value = '';
 };
 
+// Extra emails / numbers typed by the person, for pages without a contact picker. Used for this send only.
+function jlExtraInit(boxId, kinds) {
+  var box = document.getElementById(boxId);
+  if (!box) return;
+  box.innerHTML = kinds.map(function(k) {
+    return '<div style="display:flex;gap:6px;margin-top:6px;"><input type="' + (k === 'email' ? 'email' : 'text') + '" data-extra-input="' + k + '" class="form-control" style="flex:1;" placeholder="'
+      + (k === 'email' ? 'Add another email' : 'Add another number with country code') + '"><button type="button" class="btn btn-outline btn-sm" data-extra-add="' + k + '"><i class="fas fa-plus"><\/i> Add<\/button><\/div>';
+  }).join('') + '<div data-extra-list style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"><\/div>';
+}
+function _jlExtraAdd(box, kind) {
+  var inp = box.querySelector('[data-extra-input="' + kind + '"]');
+  var v = String((inp && inp.value) || '').trim();
+  if (!v) return true;
+  if (kind === 'email') {
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)) { showToast('error', 'Check the email', 'Enter one valid email address.'); return false; }
+    v = v.toLowerCase();
+  } else {
+    var digits = v.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 15) { showToast('error', 'Check the number', 'Enter the full number with country code.'); return false; }
+    v = '+' + digits;
+  }
+  if (!Array.from(box.querySelectorAll('[data-extra-value]')).some(function(c) { return c.dataset.extraValue === v; })) {
+    var chip = document.createElement('span');
+    chip.dataset.extraValue = v; chip.dataset.extraKind = kind;
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;font-size:0.8rem;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.5);color:#92400e;';
+    chip.innerHTML = escapeHtml(v) + '<button type="button" data-extra-remove style="border:none;background:none;cursor:pointer;color:#92400e;" title="Remove">&times;<\/button>';
+    box.querySelector('[data-extra-list]').appendChild(chip);
+  }
+  inp.value = '';
+  return true;
+}
+// Anything still typed in a box is added first. Returns null when it is not valid, so nothing is sent without it.
+function jlExtraGet(boxId) {
+  var box = document.getElementById(boxId), res = { emails: [], phones: [] };
+  if (!box) return res;
+  var kinds = Array.from(box.querySelectorAll('[data-extra-input]')).map(function(i) { return i.dataset.extraInput; });
+  for (var i = 0; i < kinds.length; i++) if (!_jlExtraAdd(box, kinds[i])) return null;
+  box.querySelectorAll('[data-extra-value]').forEach(function(c) { res[c.dataset.extraKind === 'email' ? 'emails' : 'phones'].push(c.dataset.extraValue); });
+  return res;
+}
+document.addEventListener('click', function(e) {
+  var t = e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  var add = t.closest('[data-extra-add]');
+  if (add) _jlExtraAdd(add.parentNode.parentNode, add.dataset.extraAdd);
+  var rm = t.closest('[data-extra-remove]');
+  if (rm) rm.parentNode.remove();
+  var fb = t.closest('#fetchOnboardingDataBtn, #fetchOnboardingParentDataBtn');
+  if (fb) {
+    var parentPage = fb.id === 'fetchOnboardingParentDataBtn';
+    var j = ((document.getElementById(parentPage ? 'onboardingParentJlid' : 'onboardingJlid') || {}).value || '').trim();
+    if (j) _migCheckContacts(j, parentPage ? 'opContactCheck' : 'onbContactCheck');
+  }
+  if (t.closest('.reset-form-btn')) ['opContactCheck', 'onbContactCheck'].forEach(function(id) { var b = document.getElementById(id); if (b) b.innerHTML = ''; });
+});
+document.addEventListener('DOMContentLoaded', function() { jlExtraInit('bcExtra', ['email']); jlExtraInit('gcExtra', ['email', 'phone']); jlExtraClear(); });
+
+// Email pages: read without changing the box (the preview reads the form while the person is still typing)
+var JL_EMAIL_EXTRA = { minecraft: ['mcExtra', 'minecraftJlid'], roblox: ['rbExtra', 'robloxJlid'], onboardingParent: ['opExtra', 'onboardingParentJlid'], renewal: ['renExtra', 'renewalJlid'] };
+function jlExtraPeek(type) {
+  var box = document.getElementById((JL_EMAIL_EXTRA[type] || [])[0]), res = { emails: [], bad: '' };
+  if (!box) return res;
+  box.querySelectorAll('[data-extra-value]').forEach(function(c) { res.emails.push(c.dataset.extraValue); });
+  var inp = box.querySelector('[data-extra-input="email"]'), typed = String((inp && inp.value) || '').trim().toLowerCase();
+  if (typed) {
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(typed)) res.bad = typed;
+    else if (res.emails.indexOf(typed) < 0) res.emails.push(typed);
+  }
+  return res;
+}
+// Extra addresses belong to one learner: cleared after sending, on reset and when the JLID changes
+function jlExtraClear(type) {
+  Object.keys(JL_EMAIL_EXTRA).forEach(function(k) { if (!type || type === k) jlExtraInit(JL_EMAIL_EXTRA[k][0], ['email']); });
+}
+document.addEventListener('change', function(e) {
+  Object.keys(JL_EMAIL_EXTRA).forEach(function(k) { if (e.target && e.target.id === JL_EMAIL_EXTRA[k][1]) jlExtraClear(k); });
+});
+document.addEventListener('click', function(e) {
+  var b = e.target && e.target.closest ? e.target.closest('.reset-form-btn') : null;
+  if (b) jlExtraClear(b.dataset.prefix);
+});
+document.addEventListener('keydown', function(e) {
+  var t = e.target;
+  if (e.key === 'Enter' && t && t.dataset && t.dataset.extraInput) { e.preventDefault(); _jlExtraAdd(t.parentNode.parentNode, t.dataset.extraInput); }
+});
+
+// Live log of what the server is doing for this learner. Returns { done(title) }.
+function migLive(jlid, title) {
+  var box = document.getElementById('migLiveBox');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'migLiveBox';
+    box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:100000;width:380px;max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;background:#fff;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,0.18);padding:12px 14px;font-size:0.8rem;';
+    document.body.appendChild(box);
+  }
+  var run = (window._migLiveRun || 0) + 1; window._migLiveRun = run;
+  var began = Date.now(), stopped = false, seenRunning = false, last = { steps: [] };
+  var ICON = { success: ['#16a34a', '✓'], failed: ['#dc2626', '✗'], skipped: ['#94a3b8', '–'], running: ['#4f46e5', '●'], pending: ['#cbd5e1', '○'] };
+  var secs = function(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
+  var draw = function(head) {
+    if (window._migLiveRun !== run) return;
+    box.style.display = 'block';
+    box.innerHTML = '<div style="display:flex;gap:8px;font-weight:700;margin-bottom:6px;"><span style="flex:1;">' + escapeHtml(head) + '<\/span><span style="color:#64748b;font-weight:500;">' + secs(Date.now() - began) + '<\/span>'
+      + '<button type="button" onclick="this.closest(\'#migLiveBox\').style.display=\'none\'" style="border:none;background:none;cursor:pointer;color:#94a3b8;">&times;<\/button><\/div>'
+      + (last.steps || []).map(function(s) {
+        var i = ICON[s.status] || ICON.pending;
+        return '<div style="display:flex;gap:8px;padding:2px 0;"><span style="color:' + i[0] + ';width:12px;flex:none;">' + i[1] + '<\/span><span style="flex:1;' + (s.status === 'pending' ? 'color:#94a3b8;' : '') + '">' + escapeHtml(s.label)
+          + (s.detail ? '<div style="color:#64748b;font-size:0.72rem;">' + escapeHtml(s.detail) + '<\/div>' : '') + '<\/span><span style="color:#94a3b8;">' + (s.ms ? secs(s.ms) : '') + '<\/span><\/div>';
+      }).join('')
+      + (!stopped && last.now ? '<div style="color:#4f46e5;margin-top:6px;"><i class="fas fa-spinner fa-spin"><\/i> ' + escapeHtml(last.now) + '…<\/div>' : '');
+  };
+  var take = function(p) {
+    if (!p || !p.success || p.none) return;
+    // until this run has started writing, the cache may still hold the previous one
+    if (!p.done) seenRunning = true;
+    if (seenRunning || !p.done) { last = p; }
+  };
+  var poll = function() {
+    if (stopped || window._migLiveRun !== run) return;
+    google.script.run.withSuccessHandler(function(p) { if (!stopped) { take(p); draw(title); } setTimeout(poll, 1500); })
+      .withFailureHandler(function() { setTimeout(poll, 3000); }).getMigrationProgress(jlid);
+  };
+  draw(title); setTimeout(poll, 900);
+  return { done: function(head) {
+    stopped = true;
+    var ms = Date.now() - began;
+    google.script.run.withSuccessHandler(function(p) { if (p && p.success && !p.none) { last = p; last.now = ''; draw(head); } }).getMigrationProgress(jlid);
+    draw(head);
+    return ms;
+  } };
+}
+function migLogTime(mode, jlid, ms) {
+  var s = Math.round(ms / 1000);
+  var f = function(x) { return x < 60 ? x + 's' : Math.floor(x / 60) + 'm ' + (x % 60) + 's'; };
+  google.script.run.withSuccessHandler(function(a) {
+    if (!a) return;
+    showToast('info', 'Time taken: ' + f(s), 'Average so far. Manual: ' + (a.manual.n ? f(a.manual.avg) + ' (' + a.manual.n + ')' : 'none yet') + '. Auto: ' + (a.auto.n ? f(a.auto.avg) + ' (' + a.auto.n + ')' : 'none yet') + '.', 10000);
+  }).logMigrationTiming(mode, jlid, s);
+}
+
 // Does the chat link on the HubSpot deal belong to the numbers we are about to message?
-function _migRenderContactCheck(res) {
-  var box = document.getElementById('migContactCheck');
+function _migRenderContactCheck(res, boxId) {
+  var box = document.getElementById(boxId || 'migContactCheck');
   if (!box) return;
   if (!res || !res.success) { box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;">Chat-link check unavailable' + (res && res.message ? ': ' + escapeHtml(res.message) : '') + '<\/div>'; return; }
   var tone = res.level === 'bad' ? { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', ic: 'fa-exclamation-circle', t: 'Chat link does not match' }
@@ -1125,13 +1264,13 @@ function _migRenderContactCheck(res) {
     + (res.chatLink ? '<div style="font-size:0.72rem;margin-top:6px;word-break:break-all;"><a href="' + escapeHtml(res.chatLink) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">Open the chat link on the deal<\/a><\/div>' : '')
     + '<\/div>';
 }
-function _migCheckContacts(jlid) {
-  var box = document.getElementById('migContactCheck');
+function _migCheckContacts(jlid, boxId) {
+  var box = document.getElementById(boxId || 'migContactCheck');
   if (!box || !jlid) return;
   box.innerHTML = '<div style="font-size:0.78rem;color:#94a3b8;margin-top:8px;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"><\/i>Checking the chat link against the numbers\u2026<\/div>';
   google.script.run
-    .withSuccessHandler(_migRenderContactCheck)
-    .withFailureHandler(function(e) { _migRenderContactCheck({ success: false, message: (e && e.message) || String(e) }); })
+    .withSuccessHandler(function(res) { _migRenderContactCheck(res, boxId); })
+    .withFailureHandler(function(e) { _migRenderContactCheck({ success: false, message: (e && e.message) || String(e) }, boxId); })
     .checkContactConsistency(jlid);
 }
 
@@ -1792,7 +1931,7 @@ window.migRevoke = function() {
   var tzEl = document.getElementById('migrationTimezone');
   var read = function() {
     var o = { jlid: jlid, learner: val('learner'), returnTeacher: q('rvReturn').value, removeTeacher: q('rvRemove').value, cctc: q('rvCctc').checked, course: q('rvCourse').value.trim(),
-      totalClasses: q('rvTotal').value, startDate: q('rvStart').value, iana: tzEl ? tzEl.value : '', classSessions: sessions, skipBooking: q('rvSkip').checked,
+      totalClasses: q('rvTotal').value, startDate: q('rvStart').value, iana: tzEl ? tzEl.value : '', classSessions: sessions, skipBooking: q('rvSkip').checked, clsManager: (typeof clsManagerSelect !== 'undefined' && clsManagerSelect) ? clsManagerSelect.value : '', jetGuide: (typeof jetGuideSelect !== 'undefined' && jetGuideSelect) ? jetGuideSelect.value : '',
       performedBy: (typeof currentUser !== 'undefined' && currentUser) ? currentUser.username : '' };
     var ph = Array.from(m.querySelectorAll('.rv-phone')), em = Array.from(m.querySelectorAll('.rv-email'));
     if (ph.length || em.length) { o.phones = ph.filter(function(c) { return c.checked; }).map(function(c) { return c.value; }); o.emails = em.filter(function(c) { return c.checked; }).map(function(c) { return c.value; }); }
@@ -2712,6 +2851,7 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
         if (data && data.sendEmailToParentAlso) steps.push({ key: 'parent_email', label: 'Parent Email Sent', status: 'pending' });
         if (data && data.sendCertificate) steps.push({ key: 'certificate', label: 'Certificate Sent', status: 'pending' });
         steps.push({ key: 'audit_log', label: 'Audit Log Updated', status: 'pending' });
+        if (data && data.closeTicket) steps.push({ key: 'ticket_close', label: 'Ticket Closed', status: 'pending' });
         return steps;
     }
 
@@ -3441,6 +3581,7 @@ function submitMigrationForm(e) {
           leaveMode: ((document.getElementById('migLeaveMode') || {}).value || 'slots'),
           leaveTask: !!(document.getElementById('migLeaveTask') && document.getElementById('migLeaveTask').checked),
           jgTask: _migJgTaskForSubmit(),
+          closeTicket: !!(document.getElementById('migCloseTicketToo') && document.getElementById('migCloseTicketToo').checked),
           leaveNoAvail: !!(window._migLeave && window._migLeave.makeup && window._migLeave.makeup.reason === 'no-availability')
       };
 
@@ -3472,8 +3613,11 @@ function submitMigrationForm(e) {
           var migRunId = 'mig_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
           migrationData._runId = migRunId;
           showLoading('Processing migration...', migrationTimelineSteps, { stop: function() { google.script.run.cancelMigrationRun(migRunId); } });
+          var _live = migLive(migrationData.jlid, 'Executing');
           google.script.run
             .withSuccessHandler(result => {
+              _live.done(result && result.success ? 'Executed' : 'Not completed');
+              if (result && result.success && window._migStartedAt) { migLogTime('manual', migrationData.jlid, Date.now() - window._migStartedAt); window._migStartedAt = 0; }
               finalizeLoadingTimeline(result, migrationTimelineSteps);
               if (result && result.deliveries && result.deliveries.length) { try { showDeliveryReport(result); } catch (de) {} }
               if (result && result.cancelled) {
@@ -3486,7 +3630,8 @@ function submitMigrationForm(e) {
                   // WhatsApp failed — show fallback modal
                   setTimeout(function() { _showWatiFailureBanner(result, migrationData); }, 950);
                 } else {
-                  showToast('success', 'Migration Complete', result.message);
+                  var _tc = result.ticketClose;
+                  showToast(_tc && (_tc.status === 'skipped' || _tc.status === 'failed') ? 'warning' : 'success', 'Migration Complete', result.message + (_tc && _tc.message ? ' ' + _tc.message : ''), _tc && _tc.status !== 'closed' && _tc.status !== 'already' ? 12000 : 5000);
                 }
                 // Reset form regardless
                 window.mipConfirmedCourses = [];
@@ -3502,8 +3647,9 @@ function submitMigrationForm(e) {
                 showToast('error', 'Migration Failed', (result && result.message) ? result.message : 'Unknown error processing migration.');
               }
             })
-            .withFailureHandler(function(err) { hideLoading(); showError(err); })
-            .sendMigrationEmail(migrationData, []);
+            .withFailureHandler(function(err) {
+            _live.done('Failed'); hideLoading(); showError(err); })
+            .runManualMigration(migrationData, []);
         }
       });
     }
@@ -3664,12 +3810,23 @@ function submitMigrationForm(e) {
     function ticMoveStage(targetStage, stageName) {
       var jlid = _personaCtxJlid;
       if (!jlid) { showToast('error', 'No JLID', 'Fetch learner first.'); return; }
+      var picked = (window._ticPicked && window._ticPicked.jlid === jlid) ? window._ticPicked.teacher : '';
+      var src = document.getElementById('newTeacher') || document.getElementById('pCurrentTeacherDropdown');
+      var opts = '<option value="">Leave the teacher on the ticket as it is<\/option>' + Array.from((src && src.options) || []).filter(function(o) { return o.value; }).map(function(o) {
+        return '<option value="' + escapeHtml(o.value) + '"' + (o.value === picked ? ' selected' : '') + '>' + escapeHtml(o.value) + '<\/option>';
+      }).join('');
+      showConfirm('Move to ' + stageName, '<label style="font-weight:600;font-size:0.85rem;">New teacher to put on the ticket<\/label><select id="ticMoveTeacher" class="form-control form-select" style="margin-top:6px;">' + opts + '<\/select>', function(ok) {
+        if (ok) _ticDoMove(jlid, targetStage, stageName, (document.getElementById('ticMoveTeacher') || {}).value || '');
+      });
+    }
+
+    function _ticDoMove(jlid, targetStage, stageName, teacher) {
       var msg = document.getElementById('ticActionMsg');
       if (msg) msg.textContent = 'Moving…';
       google.script.run
         .withSuccessHandler(function(res) {
           if (res && res.success) {
-            showToast('success', 'Ticket Moved', 'Ticket moved to ' + stageName + '.');
+            showToast('success', 'Ticket Moved', 'Ticket moved to ' + stageName + (teacher ? ' with ' + teacher + ' as new teacher' : '') + '.');
             if (msg) msg.textContent = '✓ Moved to ' + stageName;
             _ticTicketStage = targetStage;
             _renderTicActionStrip(); // hide strip after move
@@ -3682,7 +3839,7 @@ function submitMigrationForm(e) {
           showToast('error', 'Error', e.message || 'Unknown error.');
           if (msg) msg.textContent = '';
         })
-        .moveTicketStageForJlid(jlid, targetStage);
+        .moveTicketStageForJlid(jlid, targetStage, teacher);
     }
 
     function _loadPersonaReserveEmailContacts(jlid) {
@@ -4456,6 +4613,11 @@ function collectEmailFormData(emailType) {
             performedBy: currentUser ? currentUser.username : ''
         };
     }
+    var _extra = jlExtraPeek(emailType).emails;
+    if (_extra.length) {
+        if (emailType === 'onboardingParent') formData.additionalParentEmails = (formData.additionalParentEmails || []).concat(_extra);
+        else formData.extraEmails = _extra;
+    }
     return { formData: formData, currentFormId: currentFormId };
 }
 
@@ -4469,6 +4631,8 @@ function collectEmailFormData(emailType) {
     // Client-side function to validate form fields for generic emails
     function validateEmailForm(formData, emailType) {
         const errors = [];
+        const _bad = jlExtraPeek(emailType).bad;
+        if (_bad) errors.push('Extra email is not valid: ' + _bad);
         const _emailToCheck = formData.parentEmail || formData.recipientEmail;
         if (!_emailToCheck || !isValidEmail(_emailToCheck)) errors.push('Valid Recipient Email is required.');
         if (!formData.parentName) errors.push('Parent Name is required.');
@@ -4600,6 +4764,7 @@ function collectEmailFormData(emailType) {
         }));
 
         function onSendOk(result) {
+                if (result && result.success) jlExtraClear(emailType);
             finalizeLoadingTimeline(result, timelineSteps);
             if (result && result.success) {
                 showToast('success', 'Email Sent', result.message || 'Email sent successfully.');
@@ -4618,6 +4783,7 @@ function collectEmailFormData(emailType) {
         if (emailType === 'onboardingParent') {
             // After email sent: create practice doc + post HubSpot note automatically
             function onParentOnboardingOk(result) {
+                if (result && result.success) jlExtraClear('onboardingParent');
                 if (result && result.success) {
                     var liveTimeline = (result.timeline && result.timeline.length) ? result.timeline.slice() : timelineSteps.slice();
                     liveTimeline = liveTimeline.map(function(step) {
@@ -9705,7 +9871,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         _setStatus('<i class="fas fa-spinner fa-spin"></i> Checking the plan…', 'neutral');
+        var _liveCheck = migLive(jlid, 'Verifying');
+        var _checkMs = 0;
         google.script.run.withSuccessHandler(function(_v) {
+        _checkMs = _liveCheck.done(_v && _v.success && !(_v.hard && _v.hard.length) ? 'Verified, waiting for your OK' : 'Verification stopped');
         if (!_v || !_v.success) { _setStatus('<i class="fas fa-exclamation-triangle"></i> Not ready: ' + escapeHtml((_v && _v.message) || 'could not check.'), 'red'); return; }
         if (_v.hard && _v.hard.length) { _setStatus('<i class="fas fa-ban"></i> Not safe to run: ' + escapeHtml(_v.hard.join(' ')), 'red'); return; }
         if (statusEl) statusEl.style.display = 'none';
@@ -9729,8 +9898,11 @@ document.addEventListener('DOMContentLoaded', () => {
             ];
             showLoading('Auto migrating ' + jlid + '…', autoSteps);
 
+            var _liveRun = migLive(jlid, 'Executing');
             google.script.run
               .withSuccessHandler(function(res) {
+                var _ms = _liveRun.done(res && res.success ? 'Executed' : 'Not completed');
+                if (res && res.success) migLogTime('auto', jlid, _checkMs + _ms);
                 _autoMigrateBtn.disabled = false;
                 _autoMigrateBtn.innerHTML = '<i class="fas fa-bolt"></i> Auto Migrate';
                 if (res && res.success) {
@@ -9758,6 +9930,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
               })
               .withFailureHandler(function(err) {
+                _liveRun.done('Failed');
                 _autoMigrateBtn.disabled = false;
                 _autoMigrateBtn.innerHTML = '<i class="fas fa-bolt"></i> Auto Migrate';
                 _setStatus('<i class="fas fa-exclamation-triangle"></i> ' + escapeHtml((err && err.message) || String(err)), 'red');
@@ -10090,10 +10263,13 @@ function recalcRenewalTotals(e) {
 // 5. Submit Handler
 document.getElementById('renewalForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    const extra = jlExtraPeek('renewal');
+    if (extra.bad) { showToast('error', 'Check the email', 'Extra email is not valid: ' + extra.bad); return; }
     showConfirm('Send Renewal', 'Generate PDF invoice and email to parent?', (yes) => {
         if(yes) {
             showLoading('Generating Renewal Invoice...');
             const formData = getRenewalFormData();
+            formData.extraEmails = extra.emails;
             
             google.script.run
                 .withSuccessHandler(res => {
@@ -10101,6 +10277,7 @@ document.getElementById('renewalForm').addEventListener('submit', (e) => {
                     if(res.success) {
                         showToast('success', 'Sent', 'Renewal communication sent successfully.');
                         document.getElementById('renewalForm').reset();
+                        jlExtraClear('renewal');
                     } else {
                         showToast('error', 'Failed', res.message);
                     }
@@ -11328,6 +11505,7 @@ function renderMultiMigrationReport(data, isNewData = true) {
 }
 
 function fetchMigrationSpecificData() {
+  window._migStartedAt = Date.now();
         const jlid = jlidInput.value.trim();
         if (!jlid) { showToast('error', 'Input Required', 'Please enter a JLID.'); return; }
 
@@ -11835,6 +12013,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V10.92': [
+      "**Onboarding and Parent Email pages**: the What happens when you submit panel is now on the right, showing what will be sent, to whom, and what is still missing.",
+      "**Add another email** on Installation (Minecraft and Roblox), Onboarding Email & Invoice and Renewal. Used for that send only."
+    ],
+    'V10.91': [
+      "**Live log while migrating**: auto and manual migrations show each thing as it happens, what was verified, what is still pending and how long each took.",
+      "**Time taken**: after a successful migration you see the time and the manual and auto averages.",
+      "**Auto Migrate is quicker**: Run reuses the check made a moment ago instead of doing it all again (only when the ticket has not changed, within 10 minutes).",
+    ],
+    'V10.90': [
+      "**Makey Makey materials list**: when we first ask for the address, send the kit, or ask the parent to buy it, the materials list (WhatsApp template migration_makey_makey_requirement) is sent too. It goes one time only per learner and number.",
+      "**Moving a ticket sets the new teacher**: after Reserve Slot the chosen teacher is written on the ticket with the stage move, and the stage buttons now ask which teacher to put on it.",
+      "**Add another email or number**: Kits (Message Parent) and gift cards take extra emails and numbers, certificates take extra emails.",
+      "**Chat link check on Onboarding and Parent Email**: the same banner as the migration page appears after you fetch a learner.",
+    ],
+    'V10.89': [
+      "**Close and Revoke now touch only the migration ticket**: the ticket lookup was picking the newest ticket for the learner, which could be a teacher leave ticket, and moving it into the migration pipeline. It now looks only in the migration pipeline.",
+    ],
+    'V10.88': [
+      "**Submit Migration also closes the ticket**: a Close the ticket when done tick box (on by default) sits next to Submit Migration. After the migration, the ticket is closed exactly as the Close ticket button does, but only when messages were delivered and classes are booked. If something is missing, nothing is closed and the message says what to fix. The Close ticket button is still there.",
+    ],
+    'V10.87': [
+      "**Revoke migration emails**: both teachers now get the same designed HTML email as the migration emails (the returning teacher is told the learner continues with them and the classes are booked, the leaving teacher is told the migration is cancelled), with the TP managers and CLS copied. The parent email has no emoji. The upskilling task created for the leaving teacher is removed from the deal. The certificate is left alone.",
+      "**Revoke migration now undoes what the migration did**: the HubSpot deal gets its current teacher back (the old teacher comes off previous teachers and the migration request count goes down by one), the practice document access goes back to the old teacher, and the leaving teacher's booking log rows are marked Cancelled. Check first shows all of it.",
+      "**Revoke migration**: the classes booked for the old teacher now carry the JetGuide as a guest and the learner's class notes (zoom link, practice account login), like the migration did.",
+    ],
     'V10.85': [
       "**Revoke migration**: the old teacher not being upskilled for the course is now only a warning, no longer a blocker.",
     ],
@@ -14800,6 +15004,84 @@ function migHeaderUpdate() {
   }
 }
 
+// ── "What happens when you submit" for the two onboarding forms ─────────────────────────────────────────────
+function _onbSessions(containerId) {
+  var out = [];
+  document.querySelectorAll('#' + containerId + ' .class-session-group').forEach(function(g) {
+    var d = g.querySelector('.class-day-select'), h = g.querySelector('.class-hour-select'), m = g.querySelector('.class-minute-select'), a = g.querySelector('.class-meridiem-select');
+    if (d && d.value && h && h.value && m && m.value && a && a.value) out.push(d.value.substring(0, 3) + ' ' + parseInt(h.value, 10) + ':' + m.value + ' ' + a.value);
+  });
+  return out;
+}
+function _onbMissing(fields) {
+  return fields.filter(function(f) { return !_migVal(f[0]); }).map(function(f) { return f[1]; });
+}
+function _onbPaint(listId, items) {
+  var box = document.getElementById(listId);
+  if (!box) return;
+  var icon = { ok: '✓', wn: '!', off: '–' };
+  var html = items.map(function(i) {
+    return '<li class="mig-chk"><span class="mig-ic mig-' + i[0] + '">' + icon[i[0]] + '<\/span><span>' + escapeHtml(i[1]) + (i[2] ? '<small>' + escapeHtml(i[2]) + '<\/small>' : '') + '<\/span><\/li>';
+  }).join('');
+  if (box._last !== html) { box._last = html; box.innerHTML = html; }
+}
+function onbSummaryRender() {
+  var items = [];
+  var missing = _onbMissing([['onboardingJlid', 'JLID'], ['onboardingLearnerName', 'Learner name'], ['onboardingTeacher', 'Teacher'], ['onboardingStartDate', 'Start date'],
+    ['onboardingCourse', 'Course'], ['onboardingClsManager', 'CLS manager'], ['onboardingJetGuide', 'JetGuide']]);
+  var sessions = _onbSessions('onboardingClassSessionsContainer');
+  if (!sessions.length) missing.push('Class schedule');
+  items.push(missing.length ? ['wn', 'Still to fill in', missing.join(', ')] : ['ok', 'All required fields filled', '']);
+  var teacher = _migSel('onboardingTeacher');
+  items.push(teacher ? ['ok', 'Teacher emailed: ' + teacher, 'CLS manager and TP manager in copy'] : ['wn', 'No teacher selected', '']);
+  if (sessions.length) items.push(['ok', 'Schedule in the email', (_migSel('onboardingCourse') ? _migSel('onboardingCourse') + ' · ' : '') + sessions.join(', ')]);
+  items.push(['off', 'Parent not messaged', 'Use Onboarding Email & Invoice Generator for the parent']);
+  items.push(['off', 'Deal not changed, classes not booked', '']);
+  _onbPaint('onbSummaryList', items);
+}
+function opSummaryRender() {
+  var items = [];
+  var invoice = _migChk('generateAndAttachInvoice');
+  var fields = [['onboardingParentLearnerName', 'Learner name'], ['onboardingParentName', 'Parent name'], ['onboardingParentRecipientEmail', 'Parent email'], ['onboardingParentCourse', 'Course'],
+    ['onboardingParentTeacher', 'Teacher'], ['onboardingParentStartDate', 'Start date'], ['onboardingParentTimezone', 'Timezone'], ['onboardingParentZoomLink', 'Zoom link'], ['onboardingParentJetGuide', 'JetGuide']];
+  if (invoice) fields = fields.concat([['onboardingParentContact', 'Parent contact'], ['onboardingParentPlanName', 'Plan'], ['onboardingParentCurrency', 'Currency'],
+    ['onboardingParentSessionsPerWeek', 'Sessions per week'], ['onboardingParentSubscriptionTenure', 'Tenure'], ['onboardingParentEndDate', 'End date']]);
+  var missing = _onbMissing(fields);
+  var sessions = _onbSessions('onboardingParentClassSessionsContainer');
+  if (!sessions.length) missing.push('Class schedule');
+  items.push(missing.length ? ['wn', 'Still to fill in', missing.join(', ')] : ['ok', 'All required fields filled', '']);
+
+  var email = _migVal('onboardingParentRecipientEmail');
+  var extra = _migChk('onboardingSendEmailToAllContacts') ? Array.from(document.querySelectorAll('input[name="onboardingEmailContactTarget"]:checked')).map(function(c) { return String(c.value).toLowerCase(); }) : [];
+  var all = {};
+  [email.toLowerCase()].concat(extra, jlExtraPeek('onboardingParent').emails).forEach(function(e) { if (e) all[e] = 1; });
+  var n = Object.keys(all).length;
+  items.push(n ? ['ok', 'Welcome email to ' + (n === 1 ? email || Object.keys(all)[0] : n + ' addresses'), 'App guide PDF attached'] : ['wn', 'No parent email yet', '']);
+  items.push(invoice ? ['ok', 'Invoice generated and attached', _migVal('onboardingParentTotalPayableDisplay') ? 'Total payable ' + _migVal('onboardingParentTotalPayableDisplay') : ''] : ['off', 'No invoice', 'Unticked in Send Options']);
+  var phone = _migVal('onboardingParentContact');
+  if (!_migChk('sendOnboardingWhatsapp')) items.push(['off', 'Parent WhatsApp skipped', 'Unticked in Send Options']);
+  else items.push(phone ? ['ok', 'Welcome WhatsApp to ' + phone, '3 messages: welcome, reminder, app guide'] : ['wn', 'No parent contact for WhatsApp', '']);
+  var teacher = _migSel('onboardingParentTeacher');
+  items.push(teacher ? ['ok', 'Teacher emailed: ' + teacher, 'CLS manager and TP manager in copy'] : ['wn', 'No teacher selected', '']);
+  var link = _migVal('onboardingParentZoomLink');
+  items.push(/^https?:\/\//i.test(link) ? ['ok', 'Class link set', ''] : ['off', 'Class link empty', 'A link is generated from the JLID when sending']);
+  items.push(_migVal('onboardingParentDealId') ? ['ok', 'Parent email logged on the deal', ''] : ['off', 'Not logged on a deal', 'Fetch by JLID first']);
+  items.push(['off', 'Classes not booked', '']);
+  _onbPaint('opSummaryList', items);
+}
+window.onbOpenDeal = function() {
+  var j = _migVal('onboardingJlid');
+  if (!j) { showToast('info', 'No deal', 'Enter the JLID first.'); return; }
+  window.open('https://app.hubspot.com/contacts/7729491/objects/0-3/views/all/list?query=' + encodeURIComponent(j), '_blank', 'noopener');
+};
+// Fields are also filled by HubSpot fetch (no input event), so look again every second while a form is on screen
+setInterval(function() {
+  [['onboardingForm', onbSummaryRender], ['onboardingParentEmailForm', opSummaryRender]].forEach(function(p) {
+    var f = document.getElementById(p[0]);
+    if (f && f.offsetParent !== null) p[1]();
+  });
+}, 1000);
+
 function migSummaryRender() {
   var box = document.getElementById('migSummaryList');
   if (!box) return;
@@ -15111,8 +15393,10 @@ function rtmRunOne(jlid, btn) {
   if (!row || _rtmBusy) return;
   row.running = true; rtmRender();
   // 1. check the plan first (sends nothing)
+  var liveCheck = migLive(jlid, 'Verifying'), checkMs = 0;
   google.script.run
     .withSuccessHandler(function(v) {
+      checkMs = liveCheck.done(v && v.success && !(v.hard && v.hard.length) ? 'Verified, waiting for your OK' : 'Verification stopped');
       row.running = false;
       if (!v || !v.success) { rtmRender(); showToast('error', 'Not ready to run', (v && v.message) || 'Could not check this learner.'); return; }
       if (v.hard && v.hard.length) { rtmRender(); showToast('error', 'Not safe to run', v.hard.join(' ')); return; }
@@ -15125,9 +15409,12 @@ function rtmRunOne(jlid, btn) {
       // 2. run it
       row.running = true; row.progress = []; _rtmDetailId = row.ticketId; rtmRender();
       var stopPoll = rtmPoll(row);
+      var liveRun = migLive(jlid, 'Executing');
       google.script.run
         .withSuccessHandler(function(res) {
           stopPoll(true);
+          var ms = liveRun.done(res && res.success ? 'Executed' : 'Not completed');
+          if (res && res.success) migLogTime('auto', jlid, checkMs + ms);
           rtmSetResult(row, res); rtmRender();
           if (res && res.success) { showToast('success', 'Migration done', (row.learner || jlid) + ' — ' + (res.message || 'Executed.')); if (res.deliveries && res.deliveries.length) { try { showDeliveryReport(Object.assign({ jlid: jlid }, res)); } catch (de) {} } }
           else showToast('error', 'Not completed', (res && res.message) || 'Unknown error');
@@ -15840,7 +16127,8 @@ function _reserveStageChoiceHtml() {
 }
 
 // After the slots are reserved, move the ticket the person chose.
-function _reserveMoveTicketAfter(jlid, target) {
+function _reserveMoveTicketAfter(jlid, target, teacher) {
+  window._ticPicked = { jlid: jlid, teacher: teacher || '' };
   if (!target || target === 'none') return;
   var name = _TIC_STAGE_NAMES[target] || 'the next stage';
   google.script.run
@@ -15854,7 +16142,7 @@ function _reserveMoveTicketAfter(jlid, target) {
       }
     })
     .withFailureHandler(function(e) { showToast('warning', 'Slots reserved, ticket NOT moved', (e && e.message) || String(e)); })
-    .moveTicketStageForJlid(jlid, target);
+    .moveTicketStageForJlid(jlid, target, teacher || '');
 }
 
 function _personaReserveSlot(teacherName) {
@@ -15901,7 +16189,7 @@ function _personaReserveSlot(teacherName) {
             return;
           }
           showToast('success', 'Slots Reserved', res.occurrences + ' total classes booked with ' + teacherName);
-          _reserveMoveTicketAfter(jlid, _mvStage);
+          _reserveMoveTicketAfter(jlid, _mvStage, teacherName);
         })
         .withFailureHandler(function(err) {
           hideLoading();
@@ -15992,7 +16280,7 @@ function _personaReserveSlotDirect() {
             return;
           }
           showToast('success', 'Slots Reserved', res.occurrences + ' total classes booked with ' + teacherName);
-          _reserveMoveTicketAfter(jlid, _mvStage);
+          _reserveMoveTicketAfter(jlid, _mvStage, teacherName);
         })
         .withFailureHandler(function(err) {
           hideLoading();
@@ -17949,6 +18237,7 @@ function ktOpenParentMsg(rowIndex, opts) {
       + '<label style="' + lbl + '">Email preview<\/label>'
       + '<iframe id="kpmFrame" style="width:100%;height:330px;border:1px solid #e2e8f0;border-radius:8px;background:#f4f4f2;"><\/iframe>'
       + '<\/div><\/div>'
+      + '<div id="kpmExtra" style="margin-top:12px;"><\/div>'
       + '<div style="display:flex;gap:10px;margin-top:18px;">'
       + '<button id="kpmCancel" onclick="ktCancelParentMsg()" style="flex:1;padding:9px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;color:#64748b;font-size:0.85rem;cursor:pointer;">Cancel<\/button>'
       + '<button id="kpmSendBtn" onclick="ktSendParentMsg()" style="flex:2;padding:9px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:0.85rem;font-weight:600;cursor:pointer;"><i class="fas fa-paper-plane"><\/i> Send to Parent<\/button>'
@@ -17956,6 +18245,7 @@ function ktOpenParentMsg(rowIndex, opts) {
     document.body.appendChild(modal);
   }
   modal.dataset.ctx = JSON.stringify(ctxObj);
+  jlExtraInit('kpmExtra', ['email', 'phone']);
   document.getElementById('kpmSub').textContent = (ctxObj.learnerName || ctxObj.jlid) + (ctxObj.kitName ? ' — ' + ctxObj.kitName : '') + '  ·  ' + ctxObj.jlid;
   document.getElementById('kpmDate').value = opts.date || new Date().toISOString().slice(0, 10);
   document.getElementById('kpmPrev').value = opts.prevDate || '';
@@ -18073,6 +18363,9 @@ function ktSendParentMsg() {
   if (p && p.needsDate && !payload.date) { showToast('error', 'Date needed', 'Pick the "' + (p.dateLabel || 'date') + '".'); return; }
   if (p && p.needsPrevDate && !payload.prevDate) { showToast('error', 'Date needed', 'Pick the "' + (p.prevDateLabel || 'original date') + '".'); return; }
   if (!confirm('Send this message to the parent now?\n\n' + (p ? p.label : '') + '\nChannels: ' + [payload.sendWati ? 'WhatsApp' : '', payload.sendEmail ? 'Email' : ''].filter(Boolean).join(' + '))) return;
+  var extra = jlExtraGet('kpmExtra');
+  if (!extra) return;
+  payload.extraEmails = extra.emails; payload.extraPhones = extra.phones;
   payload.who = (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.name || currentUser.username || currentUser.email || '') : '';
   var btn = document.getElementById('kpmSendBtn');
   var orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"><\/i> Sending…';
@@ -20564,6 +20857,7 @@ function gcAskSent(channel, res) {
 }
 
 function gcSendAskEmailFromModal() {
+  if (!jlExtraGet('gcExtra')) return;
   var jlid = ((document.getElementById('gcJlid') || {}).value || '').trim().toUpperCase();
   if (!jlid) { showToast('error', 'Missing', 'Enter and fetch a JLID first'); return; }
   var btn = document.getElementById('gcAskEmailBtn');
@@ -20578,7 +20872,7 @@ function gcSendAskEmailFromModal() {
       if (btn) { btn.disabled = false; btn.innerHTML = orig; }
       showToast('error', 'Error', err.message || String(err));
     })
-    .gcSendAskEmail(jlid, _gcOccasionNow().occ, _gcOccasionNow().offer, _gcWho());
+    .gcSendAskEmail(jlid, _gcOccasionNow().occ, _gcOccasionNow().offer, _gcWho(), (jlExtraGet('gcExtra') || {}).emails || []);
 }
 
 // ── Add Gift Card Modal ────────────────────────────────────────────────────
@@ -20604,6 +20898,7 @@ function gcOpenAddModal(prefill) {
 }
 
 function gcCloseModal() {
+  jlExtraInit('gcExtra', ['email', 'phone']);
   var modal = document.getElementById('gcAddModal');
   if (modal) modal.style.display = 'none';
 }
@@ -20684,6 +20979,7 @@ function gcUseAmazonDetails() {
 }
 
 function gcSendAsk() {
+  if (!jlExtraGet('gcExtra')) return;
   var jlid = (document.getElementById('gcJlid') || {}).value;
   if (!jlid || !jlid.trim()) { showToast('error', 'Missing', 'Enter and fetch a JLID first'); return; }
   var btn = document.getElementById('gcAskBtn');
@@ -20698,7 +20994,7 @@ function gcSendAsk() {
       if (btn) { btn.disabled = false; btn.innerHTML = orig; }
       showToast('error', 'Error', err.message || String(err));
     })
-    .gcSendAskMessage(jlid.trim().toUpperCase(), _gcOccasionNow().occ, _gcOccasionNow().offer, _gcWho());
+    .gcSendAskMessage(jlid.trim().toUpperCase(), _gcOccasionNow().occ, _gcOccasionNow().offer, _gcWho(), (jlExtraGet('gcExtra') || {}).phones || []);
 }
 
 
@@ -20754,6 +21050,8 @@ function gcSubmitEntry() {
   var orderLink = ((document.getElementById('gcOrderLink')   || {}).value || '').trim();
   var sendWati  = (document.getElementById('gcSendWati')     || {}).checked;
   var sendEmail = (document.getElementById('gcSendEmail')    || {}).checked;
+  var extra = jlExtraGet('gcExtra');
+  if (!extra) return;
 
   var missing = [];
   if (!learner) missing.push('Learner Name');
@@ -20796,7 +21094,7 @@ function gcSubmitEntry() {
     })
     .addGiftCardEntry({ jlid: jlid, learnerName: learner, email: email, amount: amount, currency: currency,
       eurAmount: eurAmount, date: date, website: website, reason: reason, type: type, addedBy: addedBy,
-      orderLink: orderLink, sendWati: sendWati, sendEmail: sendEmail, occasion: _gcOccasionNow().occ, offerName: _gcOccasionNow().offer });
+      orderLink: orderLink, sendWati: sendWati, sendEmail: sendEmail, extraEmails: extra.emails, extraPhones: extra.phones, occasion: _gcOccasionNow().occ, offerName: _gcOccasionNow().offer });
 }
 
 // ── Debug: fetch HubSpot kit status enum values ───────────────────────────
@@ -21054,6 +21352,7 @@ function bcReset() {
   document.getElementById('bcLearnerName').value = '';
   document.getElementById('bcJlid').value        = '';
   document.getElementById('bcParentEmail').value = '';
+  jlExtraInit('bcExtra', ['email']);
   document.getElementById('bcParentName').value  = '';
   document.getElementById('bcCourseRows').innerHTML = '';
   _bcRowCount = 0;
@@ -21079,6 +21378,8 @@ function bcSendSelected() {
   });
 
   if (!courses.length) { showToast('error', 'Certificates', 'Add at least one course.'); return; }
+  var extra = jlExtraGet('bcExtra');
+  if (!extra) return;
 
   var btn = document.getElementById('bcSendBtn');
   btn.disabled = true;
@@ -21089,6 +21390,7 @@ function bcSendSelected() {
     learnerName : learnerName,
     parentEmail : parentEmail,
     parentName  : parentName,
+    extraEmails : extra.emails,
     performedBy : (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.email || '') : '',
     courses     : courses
   };

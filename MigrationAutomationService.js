@@ -330,7 +330,7 @@ var MIG_AUTO = (function() {
     if (!jlid) return null;
 
     // Fetch deal + hybrid data (reuse existing function)
-    var hybridResult = fetchMigrationHybridData(jlid);
+    var hybridResult = _progStep('Reading the deal and ticket from HubSpot', function() { return fetchMigrationHybridData(jlid); });
     if (!hybridResult.success) {
       Logger.log('[MIG_AUTO] fetchMigrationHybridData failed for ' + jlid + ': ' + hybridResult.message);
       return null;
@@ -383,7 +383,7 @@ var MIG_AUTO = (function() {
     var _evStart     = '';
     var _evTz        = '';
     try {
-      var _evRes = getExistingEventDescription(jlid);
+      var _evRes = _progStep('Reading the learner\'s current calendar class', function() { return getExistingEventDescription(jlid); });
       _evStart = _evRes.eventStart     || '';
       _evTz    = _evRes.eventTimeZone  || '';
       if (_evRes && _evRes.success && _evRes.description) {
@@ -406,6 +406,7 @@ var MIG_AUTO = (function() {
 
     // Parent emails: every contact on the deal, like the manual form's list
     var parentEmails = [];
+    _progBegin('Fetching parent emails and numbers');
     try {
       var er = deal.dealId ? getEmailsForDeal(deal.dealId) : null;
       ((er && er.all) || []).forEach(function(e) { e = String(e || '').trim(); if (e && isValidEmail(e) && parentEmails.indexOf(e) === -1) parentEmails.push(e); });
@@ -436,6 +437,7 @@ var MIG_AUTO = (function() {
     parentPhones = parentPhones.filter(function(n) { return excl.phones.indexOf(String(n).replace(/\D/g, '').slice(-10)) === -1; });
     parentEmails = parentEmails.filter(function(e) { return excl.emails.indexOf(String(e).trim().toLowerCase()) === -1; });
     var allPhonesSkipped = phonesBefore > 0 && parentPhones.length === 0;
+    _progEnd('Fetching parent emails and numbers', true, parentPhones.length + ' number(s), ' + parentEmails.length + ' email(s)');
 
     var sched = _resolveSessions(deal, _evStart, _evTz);
 
@@ -443,11 +445,13 @@ var MIG_AUTO = (function() {
     var freqNote = '';
     try {
       if (sched.sessions && sched.sessions.length) {
+        _progBegin('Reading how often classes repeat (AI)');
         var freq = aiReadSchedule(_ssFactsFromTicket(props, deal.dealId), sched.sessions.map(function(sx) { return sx.day; }));
         sched.sessions.forEach(function(sx) {
           var f = (freq.sessions || []).filter(function(x) { return String(x.day).toLowerCase() === String(sx.day).toLowerCase(); })[0];
           if (f && f.every && f.every !== 'weekly') sx.every = f.every;
         });
+        _progEnd('Reading how often classes repeat (AI)', true);
         var nonWeekly = sched.sessions.filter(function(sx) { return sx.every; });
         if (nonWeekly.length) freqNote = 'Class repeat read from the ticket/deal: ' + nonWeekly.map(function(sx) { return sx.day + ' ' + _everyLabel(sx.every); }).join(', ') + (freq.evidence ? ' (\u201c' + freq.evidence + '\u201d)' : '');
       }
@@ -643,6 +647,7 @@ var MIG_AUTO = (function() {
     });
 
     // the new teacher's planned leave in the next 4 weeks
+    _progBegin('Checking the new teacher\'s leave');
     try {
       var lvTz = data.classBookingIana || 'Europe/Paris';
       var lv = checkTeacherLeave(data.newTeacher, data.classSessions, Utilities.formatDate(new Date(), lvTz, 'yyyy-MM-dd'), lvTz, { jlid: data.jlid });
@@ -662,7 +667,10 @@ var MIG_AUTO = (function() {
       else if (lv.unreadable) data._leaveWarning = lv.message;
     } catch (lve) { Logger.log('[MIG_AUTO] leave check failed: ' + lve.message); }
 
+    _progEnd('Checking the new teacher\'s leave', true);
+
     // teacher already busy at that time (their calendar), ignoring this learner's own reserved / booked events
+    _progBegin('Checking the new teacher\'s calendar for clashes');
     try {
       var d = new Date(), pad = function(n) { return ('0' + n).slice(-2); };
       var start = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -673,15 +681,20 @@ var MIG_AUTO = (function() {
       }
     } catch (ce) { Logger.log('[MIG_AUTO] conflict check failed: ' + ce.message); }
 
+    _progEnd('Checking the new teacher\'s calendar for clashes', true);
+
     // the WhatsApp chat link on the deal must belong to one of the deal's numbers (people come and go; links go stale)
+    _progBegin('Checking the WhatsApp chat link');
     try {
       var cc = checkContactConsistency(data.jlid);
       if (cc && cc.success && cc.level === 'bad') soft.push('WhatsApp chat link: ' + (cc.issues && cc.issues.length ? cc.issues.join(' ') : 'it does not match the numbers on the deal.'));
     } catch (cce) { Logger.log('[MIG_AUTO] chat link check failed: ' + cce.message); }
 
+    _progEnd('Checking the WhatsApp chat link', true);
+
     var ai = { available: false, verdict: 'ok', issues: [], summary: '' };
     if (!hard.length) {
-      ai = _aiReview(ticket.id, plan);
+      ai = _progStep('Reviewing the plan (AI)', function() { return _aiReview(ticket.id, plan); });
       if (ai.verdict === 'hold') soft.push('AI check: ' + (ai.issues.length ? ai.issues.join(' ') : 'something in the plan looks wrong.'));
     }
     return { hard: hard, soft: soft, ai: ai, plan: plan };
@@ -973,11 +986,19 @@ var MIG_AUTO = (function() {
   }
 
   // "Check before I run" — what will happen, and anything that needs attention. Sends nothing, changes nothing.
+  var CHECK_KEEP_SECONDS = 600;
+  function _checkKey(jlid, teacher) { return 'MIG_CHECKED_' + String(jlid || '').trim() + '_' + String(teacher || '').trim(); }
+
   function verifyForJlid(jlid, overrideNewTeacher) {
+    return _progRun(jlid, function() { return _verifyCore(jlid, overrideNewTeacher); });
+  }
+
+  function _verifyCore(jlid, overrideNewTeacher) {
     try {
       var p = _prepare(jlid, overrideNewTeacher);
       if (p.error) return { success: false, message: p.error };
       var g = _guard(p.data, p.ticket);
+      try { CacheService.getScriptCache().put(_checkKey(jlid, overrideNewTeacher), JSON.stringify({ props: p.ticket.properties, data: p.data, guard: { hard: g.hard, soft: g.soft, ai: g.ai } }), CHECK_KEEP_SECONDS); } catch (ce) {}
       return { success: true, learner: p.data.learner, plan: g.plan, hard: g.hard, soft: g.soft, aiSummary: g.ai && g.ai.available ? g.ai.summary : '', aiAvailable: !!(g.ai && g.ai.available) };
     } catch (e) {
       return { success: false, message: 'Could not check: ' + e.message };
@@ -1031,7 +1052,17 @@ var MIG_AUTO = (function() {
     var wait = _cctcWaitReason(props);
     if (wait) { _markBlocked(ticket, wait); return { success: false, message: 'Not run — ' + wait }; }
 
-    var data = _buildExecutionData(ticket);
+    // Reuse the check made a moment ago, only if the ticket has not changed since
+    var kept = null;
+    try {
+      var hit = CacheService.getScriptCache().get(_checkKey(jlid, overrideNewTeacher));
+      if (hit) kept = JSON.parse(hit);
+      if (kept && JSON.stringify(kept.props) !== JSON.stringify(ticket.properties)) kept = null;
+      CacheService.getScriptCache().remove(_checkKey(jlid, overrideNewTeacher));
+    } catch (ke) { kept = null; }
+    if (kept) _progEnd('Using the check done a moment ago (ticket unchanged)', true);
+
+    var data = kept ? kept.data : _buildExecutionData(ticket);
     if (!data) return { success: false, message: 'Could not build execution data — deal/ticket mismatch for ' + jlid + '.' };
 
     // UI-selected teacher overrides whatever was fetched from ticket/deal
@@ -1047,7 +1078,7 @@ var MIG_AUTO = (function() {
     }
 
     // The pre-run check. Hard problems always stop it; softer ones need the person's OK (acceptWarnings).
-    var guard = _guard(data, ticket);
+    var guard = kept ? kept.guard : _guard(data, ticket);
     if (guard.hard.length) {
       _markBlocked(ticket, 'Needs a check before it runs — ' + guard.hard.join(' '));
       return { success: false, message: 'Not run — nothing was sent. ' + guard.hard.join(' ') };
@@ -1060,6 +1091,7 @@ var MIG_AUTO = (function() {
     // Allow re-run from UI even if previously attempted
     _patchTicketProps(ticketId, { mig_auto_attempted: 'true', mig_auto_error: '' });
 
+    _progPlan(['Booking the classes on the calendar', 'Cancelling the old teacher\'s future classes', 'Moving the HubSpot ticket to Completed']);
     var result;
     try {
       result = sendMigrationEmail(data);
@@ -1075,6 +1107,7 @@ var MIG_AUTO = (function() {
 
     var timeline = (result && result.timeline) ? result.timeline.slice() : [];
 
+    _progNow('Booking the classes');
     _progBegin('Booking the classes on the calendar');
     var booking = _bookClasses(data);
     _progEnd('Booking the classes on the calendar', !!booking.ok, booking.ok ? booking.note : booking.error);
@@ -1086,10 +1119,12 @@ var MIG_AUTO = (function() {
 
     _updateCctcFutureCourse(data, ticket);
 
+    _progNow('Cancelling the old classes');
     _progBegin('Cancelling the old teacher\'s future classes');
     data._oldClasses = cancelOldTeacherFutureClasses(data.jlid, data.oldTeacher, data.newTeacher, { maxClasses: 200, learner: data.learner, performedBy: 'MigrationAutomation' });
     _progEnd('Cancelling the old teacher\'s future classes', !!data._oldClasses.success, data._oldClasses.message);
 
+    _progNow('Closing the ticket');
     _progBegin('Moving the HubSpot ticket to Completed');
     var fin = _completeTicket(ticket);
     _progEnd('Moving the HubSpot ticket to Completed', !!fin.ok, fin.ok ? '' : fin.error);
@@ -1208,7 +1243,7 @@ var MIG_AUTO = (function() {
   function _latestTicket(jlid) {
     var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/search', {
       method: 'POST', headers: { 'Authorization': 'Bearer ' + _token(), 'Content-Type': 'application/json' }, muteHttpExceptions: true,
-      payload: JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'learner_uid', operator: 'EQ', value: jlid }] }], properties: CLOSE_PROPS, sorts: [{ propertyName: 'createdate', direction: 'DESCENDING' }], limit: 1 })
+      payload: JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'learner_uid', operator: 'EQ', value: jlid }, { propertyName: 'hs_pipeline', operator: 'EQ', value: PIPELINE_ID }] }], properties: CLOSE_PROPS, sorts: [{ propertyName: 'createdate', direction: 'DESCENDING' }], limit: 1 })
     });
     if (resp.getResponseCode() !== 200) return { error: 'HubSpot error ' + resp.getResponseCode() };
     var t = (JSON.parse(resp.getContentText()).results || [])[0];

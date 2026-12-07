@@ -697,7 +697,7 @@ function sendRenewalCommunication(formData) {
 
     // 3. Send via central tracker
     sendTrackedEmail({
-        to: formData.parentEmail,
+        to: _withExtraEmails(formData.parentEmail, formData.extraEmails),
         subject: `Renewal Confirmation - ${formData.learnerName}`,
         htmlBody: emailBody,
         jlid: formData.jlid,

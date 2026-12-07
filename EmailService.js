@@ -495,6 +495,34 @@ function _migStopIfCancelled(data, nextStep) {
   if (hit) { var err = new Error('MIGRATION_CANCELLED'); err.nextStep = nextStep; throw err; }
 }
 
+// One button: after the migration went through, the ticket is closed the way the Close ticket button does it, but only when the same
+// checks it shows are all green (messages delivered, classes booked). Otherwise nothing is closed and it says why.
+function _migCloseTicketAfter(data, timeline) {
+  var started = new Date().getTime();
+  var out = { status: 'skipped', message: '' };
+  try {
+    var info = MIG_AUTO.closeInfo(data.jlid, data.migrationIntervenedBy);
+    if (!info.success) { out.status = 'failed'; out.message = 'Ticket not closed: ' + (info.message || 'the ticket could not be read') + '.'; }
+    else if (info.alreadyCompleted) { out.status = 'already'; out.message = 'The ticket was already Migration Completed.'; }
+    else {
+      var bad = (info.checks || []).filter(function(c) { return !c.ok; });
+      if (bad.length) { out.status = 'skipped'; out.message = 'Ticket NOT closed yet: ' + bad.map(function(c) { return c.text; }).join('; ') + '. Fix that, then press Close ticket.'; }
+      else {
+        var cr = MIG_AUTO.closeTicket(data.jlid, { intervenedBy: data.migrationIntervenedBy, performedBy: data.performedBy });
+        out.status = cr.success ? 'closed' : 'failed';
+        out.message = cr.message || '';
+      }
+    }
+  } catch (e) { out.status = 'failed'; out.message = 'Ticket not closed: ' + e.message; }
+  _timelineAdd(timeline, 'ticket_close', 'Ticket Closed', out.status === 'closed' || out.status === 'already' ? 'success' : (out.status === 'skipped' ? 'skipped' : 'failed'), started, out.message);
+  return out;
+}
+
+// The manual Submit button: the same send, with live progress for the page.
+function runManualMigration(data, attachments) {
+  return _progRun(data && data.jlid, function() { return sendMigrationEmail(data, attachments || []); });
+}
+
 function sendMigrationEmail(data, attachments = []) {
   const requiredFields = ['jlid', 'newTeacher', 'course', 'reasonOfMigration'];
   const validationError = validateRequiredFields(data, requiredFields);
@@ -526,6 +554,7 @@ function sendMigrationEmail(data, attachments = []) {
 
   try {
     _migStopIfCancelled(data, 'the practice document');
+    _progNow('Moving practice document access');
     // ==========================================
     // 0. TRANSFER PRACTICE DOC ACCESS TO NEW TEACHER
     // ==========================================
@@ -562,6 +591,7 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _migStopIfCancelled(data, 'the teacher emails');
+    _progNow('Preparing the teacher emails');
     // ==========================================
     // 1. SEND EMAILS (TEACHERS)
     // ==========================================
@@ -730,6 +760,7 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _migStopIfCancelled(data, 'the parent WhatsApp');
+    _progNow('Sending the parent WhatsApp');
     // ==========================================
     // 2. WATI WHATSAPP
     // ==========================================
@@ -833,6 +864,7 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _migStopIfCancelled(data, 'the parent email');
+    _progNow('Emailing the parent');
     // ==========================================
     // 2b. ADDITIONAL EMAIL TO PARENT (tick) — useful while WhatsApp is down
     // ==========================================
@@ -932,6 +964,7 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _migStopIfCancelled(data, 'the HubSpot deal update');
+    _progNow('Updating the HubSpot deal');
     // ── Update deal properties: current_teacher, previous_teachers, migration_request_count ──
     // Attrition note is written inside updateMigrationDealProperties reusing the same dealId fetch.
     var _ATTRITION_REASONS = ['attrition', 'teacher on leave', 'maternity', 'higher studies', 'leave'];
@@ -967,6 +1000,7 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _migStopIfCancelled(data, 'the certificate');
+    _progNow('Certificate and records');
     // ── Send course completion certificate to parent ───────────────────────────
     if (data.sendCertificate && data.course) {
       var certificateStarted = new Date().getTime();
@@ -1035,8 +1069,9 @@ function sendMigrationEmail(data, attachments = []) {
     }
 
     _finishDeliveries();
+    var ticketClose = data.closeTicket ? _migCloseTicketAfter(data, timeline) : null;
     if (watiSuccess) {
-        return { success: true, message: 'Migration process completed successfully.', watiError: false, timeline: timeline, deliveries: deliveries, practiceDoc: practiceDoc };
+        return { success: true, message: 'Migration process completed successfully.', watiError: false, timeline: timeline, deliveries: deliveries, practiceDoc: practiceDoc, ticketClose: ticketClose };
     } else {
         return {
           success: true,
@@ -1050,7 +1085,8 @@ function sendMigrationEmail(data, attachments = []) {
           jlid: data.jlid || '',
           timeline: timeline,
           deliveries: deliveries,
-          practiceDoc: practiceDoc
+          practiceDoc: practiceDoc,
+          ticketClose: ticketClose
         };
     }
 
@@ -1350,7 +1386,8 @@ function sendMigrationParentFallbackEmail(jlid, migrationContext, performedBy, e
 function _waTextToHtml(text) {
   var t = String(text || '').replace(/\r\n?/g, '\n');
   t = t.replace(/[\u200B-\u200D\uFEFF]/g, '');
-  // emoji that arrive broken (U+FFFD, lone surrogates, stray symbols) are dropped, no icons are added
+  // no emoji in email at all: real ones and broken ones (U+FFFD, lone surrogates) are dropped, and the line starts are tidied
+  t = t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{FFFD}]/gu, '').replace(/^[ \t]+/gm, '');
   t = t.replace(/^[^A-Za-z0-9\n*_]*(Class Schedule|New Teacher|New Course|Join Zoom Meeting|Meeting Link)/gim, '$1');
   t = t.replace(/�+/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').replace(/[ \t]+\n/g, '\n');
   t = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2171,6 +2208,17 @@ function _getRobloxDefaultAttachments() {
   return blobs;
 }
 
+// Main address plus any typed on the page: valid ones only, no repeats
+function _withExtraEmails(main, extras) {
+  var seen = {};
+  return [main].concat(extras || []).map(function(e) { return String(e || '').trim(); }).filter(function(e) {
+    var k = e.toLowerCase();
+    if (!isValidEmail(e) || seen[k]) return false;
+    seen[k] = true;
+    return true;
+  }).join(',');
+}
+
 function sendGenericEmail(emailType, formData, recipientEmail, attachmentsBase64, comments) {
   try {
     if (!isValidEmail(recipientEmail)) throw new Error('Valid Recipient Email is required.');
@@ -2202,7 +2250,8 @@ function sendGenericEmail(emailType, formData, recipientEmail, attachmentsBase64
       attachments.push(...rbAuto);
     }
 
-    const result = sendTrackedEmail({ to: recipientEmail, subject, htmlBody, jlid: formData.jlid, attachments });
+    const to = _withExtraEmails(recipientEmail, formData.extraEmails);
+    const result = sendTrackedEmail({ to, subject, htmlBody, jlid: formData.jlid, attachments });
     
     logAction(`Email Sent (${emailType})`, formData.jlid, formData.learnerName, '', '', formData.course, 'Success', `TID: ${result.trackingId}`, '', formData.performedBy || '');
     return { success: true, message: `${emailType} email sent successfully!` };

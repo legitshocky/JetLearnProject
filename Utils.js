@@ -116,7 +116,26 @@ function _progWrite(key, mut) {
 }
 function _progBegin(label) {
   if (!__PROG_KEY) return;
-  _progWrite(__PROG_KEY, function(o) { o.steps.push({ label: label, status: 'running', at: Date.now() }); });
+  _progWrite(__PROG_KEY, function(o) {
+    for (var i = 0; i < o.steps.length; i++) {
+      if (o.steps[i].label === label && o.steps[i].status === 'pending') { o.steps[i].status = 'running'; o.steps[i].at = Date.now(); return; }
+    }
+    o.steps.push({ label: label, status: 'running', at: Date.now() });
+  });
+}
+// Things still to be done, shown greyed out until _progBegin picks them up.
+function _progPlan(labels) {
+  if (!__PROG_KEY) return;
+  _progWrite(__PROG_KEY, function(o) { labels.forEach(function(l) { o.steps.push({ label: l, status: 'pending' }); }); });
+}
+// The one line saying what is being done right now (finished things are added by _timelineAdd).
+function _progNow(text) {
+  if (__PROG_KEY) _progWrite(__PROG_KEY, function(o) { o.now = text; });
+}
+function _progStep(label, fn) {
+  _progBegin(label);
+  try { var v = fn(); _progEnd(label, true); return v; }
+  catch (e) { _progEnd(label, false, e && e.message ? e.message : String(e)); throw e; }
 }
 function _progEnd(label, ok, detail) {
   if (!__PROG_KEY) return;
@@ -132,12 +151,38 @@ function _progEnd(label, ok, detail) {
     o.steps.push({ label: label, status: ok ? 'success' : 'failed', at: Date.now(), ms: 0, detail: detail ? String(detail).slice(0, 300) : '' });
   });
 }
+// Runs fn while recording live progress for this learner (read by the page through getMigrationProgress).
+function _progRun(jlid, fn) {
+  jlid = String(jlid || '').trim();
+  if (!jlid || __PROG_KEY) return fn();
+  var key = 'migprog_' + jlid, res;
+  __PROG_KEY = key;
+  _progWrite(key, function(o) { o.steps = []; o.done = false; o.result = ''; });
+  try { res = fn(); return res; }
+  finally { _progWrite(key, function(o) { o.done = true; o.result = (res && res.message) || ''; }); __PROG_KEY = ''; }
+}
+
+// How long migrations take, manual against auto: the last 50 of each. Returns the averages.
+function logMigrationTiming(mode, jlid, seconds) {
+  var props = PropertiesService.getScriptProperties();
+  var all = {};
+  try { all = JSON.parse(props.getProperty('MIG_TIMINGS') || '{}'); } catch (e) {}
+  mode = mode === 'auto' ? 'auto' : 'manual';
+  seconds = Math.round(Number(seconds) || 0);
+  if (seconds > 0 && seconds < 3600) {
+    all[mode] = (all[mode] || []).concat([{ j: String(jlid || ''), s: seconds, d: new Date().toISOString().slice(0, 10) }]).slice(-50);
+    props.setProperty('MIG_TIMINGS', JSON.stringify(all));
+  }
+  var avg = function(list) { return list && list.length ? { n: list.length, avg: Math.round(list.reduce(function(a, x) { return a + x.s; }, 0) / list.length) } : { n: 0, avg: 0 }; };
+  return { manual: avg(all.manual), auto: avg(all.auto) };
+}
+
 function getMigrationProgress(jlid) {
   try {
     var cur = CacheService.getScriptCache().get('migprog_' + String(jlid || '').trim());
     if (!cur) return { success: true, steps: [], done: false, none: true };
     var o = JSON.parse(cur);
-    return { success: true, steps: o.steps || [], done: !!o.done, result: o.result || '' };
+    return { success: true, steps: o.steps || [], done: !!o.done, result: o.result || '', now: o.done ? '' : (o.now || '') };
   } catch (e) { return { success: false, message: e.message }; }
 }
 
@@ -165,6 +210,11 @@ function _timelineStep(timeline, key, label, fn) {
 }
 
 function _timelineAdd(timeline, key, label, status, started, detail, meta) {
+  if (__PROG_KEY) {
+    _progWrite(__PROG_KEY, function(o) {
+      o.steps.push({ label: label, status: status || 'success', ms: started ? Date.now() - started : 0, detail: String(detail || '').slice(0, 300) });
+    });
+  }
   timeline.push({
     key: key,
     label: label,

@@ -3015,7 +3015,7 @@ function assignTeacherToTicket(jlid, teacherName) {
   var token    = PropertiesService.getScriptProperties().getProperty('HUBSPOT_API_KEY');
 
   // Prefer internal HubSpot ID; fall back to display name if not in sheet
-  var valueToSet = _getTeacherInternalId(teacherName) || teacherName;
+  var valueToSet = getTeacherHsId(teacherName) || teacherName;
   Logger.log('[assignTeacher] ' + jlid + ' → ticket ' + ticketId + ' new_teacher=' + valueToSet);
 
   var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/' + ticketId, {
@@ -5436,7 +5436,7 @@ function getAdminMigrationDashboard() {
 
 
 // ── Move migration ticket to a target stage from TIC page ────────────────────
-function moveTicketStageForJlid(jlid, targetStage) {
+function moveTicketStageForJlid(jlid, targetStage, teacherName) {
   if (!jlid || !targetStage) return { success: false, message: 'JLID and target stage required.' };
   var token = PropertiesService.getScriptProperties().getProperty('HUBSPOT_API_KEY');
   var ticketResult = fetchLatestMigrationTicket(jlid);
@@ -5444,10 +5444,17 @@ function moveTicketStageForJlid(jlid, targetStage) {
     return { success: false, message: 'No open migration ticket found for ' + jlid + '.' };
   }
   var ticketId = ticketResult.ticketId;
+  var props = { hs_pipeline_stage: targetStage };
+  teacherName = String(teacherName || '').trim();
+  if (teacherName) {
+    var teacherId = getTeacherHsId(teacherName);
+    if (!teacherId) return { success: false, message: teacherName + ' has no HubSpot ID in the teacher sheet, so the ticket was not changed. Add the ID, or set the teacher on the ticket by hand.' };
+    props.new_teacher = teacherId;
+  }
   var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/' + ticketId, {
     method: 'PATCH',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-    payload: JSON.stringify({ properties: { hs_pipeline_stage: targetStage } }),
+    payload: JSON.stringify({ properties: props }),
     muteHttpExceptions: true
   });
   var code = resp.getResponseCode();
@@ -5455,5 +5462,5 @@ function moveTicketStageForJlid(jlid, targetStage) {
     return { success: false, message: 'HubSpot error ' + code + ': ' + resp.getContentText().substring(0, 200) };
   }
   Logger.log('[moveTicketStageForJlid] Ticket ' + ticketId + ' → stage ' + targetStage);
-  return { success: true, ticketId: ticketId };
+  return { success: true, ticketId: ticketId, teacherName: teacherName };
 }

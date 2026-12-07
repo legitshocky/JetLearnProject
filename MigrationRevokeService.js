@@ -38,7 +38,7 @@ function _mrvNorm(o) {
     cctc: !!o.cctc, course: String(o.course || '').trim(), sessions: sessions,
     startDate: String(o.startDate || '').trim(), iana: _mrvIana(o.iana),
     totalClasses: isNaN(n) ? 0 : n, performedBy: String(o.performedBy || ''),
-    skipBooking: !!o.skipBooking, phones: o.phones || null, emails: o.emails || null
+    skipBooking: !!o.skipBooking, clsManager: String(o.clsManager || '').trim(), jetGuide: String(o.jetGuide || '').trim(), phones: o.phones || null, emails: o.emails || null
   };
 }
 
@@ -99,6 +99,23 @@ function previewMigrationRevoke(opts) {
       else out.checks.push(d.returnTeacher + ' is upskilled for ' + d.course + '.');
     }
 
+    // the deal and the practice document
+    try {
+      var dl = _mrvReadDeal(d.jlid);
+      if (dl.error) out.warnings.push(dl.error + ' The deal will not be updated.');
+      else {
+        var pl = _mrvDealPlan(dl, d.returnTeacher);
+        if (!pl.teacherId) out.blocks.push('No HubSpot teacher id found for ' + d.returnTeacher + ', so the deal\u2019s current teacher cannot be set back.');
+        else out.checks.push('Deal: current teacher \u2192 ' + d.returnTeacher + (pl.previousChanged ? ', removed from previous teachers' : '') + ', migration requests ' + pl.countBefore + ' \u2192 ' + pl.count + '.');
+        out.checks.push(dl.hs.practiceDocumentLink ? 'Practice document: access goes back to ' + d.returnTeacher + ', and ' + d.removeTeacher + ' loses it.' : 'The deal has no practice document link, so no document access changes.');
+      }
+    } catch (de) { out.warnings.push('Could not read the deal (' + de.message + ').'); }
+
+    try {
+      var ft = _mrvFindUpskillTasks(d.jlid, d.removeTeacher);
+      if (!ft.error && ft.ids.length) out.checks.push(ft.ids.length + ' upskilling task(s) for ' + d.removeTeacher + ' will be removed from the deal.');
+    } catch (ue) {}
+
     // who will hear about it
     var c = getWatiContactsForJlid(d.jlid) || {};
     out.contacts = (c.contacts || []).map(function(x) { return { number: x.number, label: x.label || '' }; });
@@ -116,6 +133,100 @@ function previewMigrationRevoke(opts) {
     out.message = 'Could not prepare the revoke: ' + e.message;
     return out;
   }
+}
+
+
+// ── what the migration wrote on the DEAL, put back: current teacher, previous teachers (the old teacher was appended), request count (+1) ──
+function _mrvTeacherHsId(name) {
+  var id = null;
+  try { id = getTeacherHsId((typeof resolveTeacherName === 'function') ? resolveTeacherName(name) : name) || getTeacherHsId(name); } catch (e) {}
+  return id || null;
+}
+function _mrvSameName(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+
+function _mrvReadDeal(jlid) {
+  var h = fetchHubspotByJlid(jlid);
+  if (!h || !h.success || !h.data || !h.data.dealId) return { error: 'No HubSpot deal found for ' + jlid + '.' };
+  var token = PropertiesService.getScriptProperties().getProperty('HUBSPOT_API_KEY');
+  var r = monitoredFetch('https://api.hubapi.com/crm/v3/objects/deals/' + h.data.dealId + '?properties=current_teacher,previous_teachers,migration_request_count',
+    { method: 'get', headers: { 'Authorization': 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { error: 'HubSpot would not give the deal (HTTP ' + r.getResponseCode() + ').' };
+  return { dealId: h.data.dealId, token: token, props: JSON.parse(r.getContentText()).properties || {}, hs: h.data };
+}
+
+// the values the deal should hold after the undo
+function _mrvDealPlan(deal, returnTeacher) {
+  var p = deal.props, prev = String(p.previous_teachers || '').split(';').map(function(x) { return x.trim(); }).filter(Boolean);
+  var kept = prev.filter(function(x) { return !_mrvSameName(x, returnTeacher); });
+  var cnt = parseInt(p.migration_request_count || '0', 10); if (isNaN(cnt)) cnt = 0;
+  var id = _mrvTeacherHsId(returnTeacher);
+  return { teacherId: id, previous: kept.join('; '), previousChanged: kept.length !== prev.length, count: String(Math.max(cnt - 1, 0)), countBefore: cnt };
+}
+
+function _mrvUndoDeal(jlid, returnTeacher) {
+  var out = { success: false, message: '' };
+  var deal = _mrvReadDeal(jlid);
+  if (deal.error) { out.message = deal.error; return out; }
+  var plan = _mrvDealPlan(deal, returnTeacher);
+  if (!plan.teacherId) { out.message = 'No HubSpot teacher id found for ' + returnTeacher + ', so the deal\u2019s current teacher was NOT changed back.'; return out; }
+  var props = { current_teacher: plan.teacherId, previous_teachers: plan.previous, migration_request_count: plan.count };
+  var r = monitoredFetch('https://api.hubapi.com/crm/v3/objects/deals/' + deal.dealId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + deal.token, 'Content-Type': 'application/json' }, payload: JSON.stringify({ properties: props }), muteHttpExceptions: true });
+  var code = r.getResponseCode();
+  if (code !== 200 && code !== 204) { out.message = 'HubSpot would not update the deal (HTTP ' + code + ': ' + String(r.getContentText()).slice(0, 160) + ').'; return out; }
+  var after = _mrvReadDeal(jlid);
+  var okNow = !after.error && String(after.props.current_teacher || '') === String(plan.teacherId);
+  out.success = okNow;
+  out.message = okNow ? 'Deal: current teacher set back to ' + returnTeacher + (plan.previousChanged ? ', removed from previous teachers' : '') + ', migration requests ' + plan.countBefore + ' \u2192 ' + plan.count + '. Checked in HubSpot.'
+    : 'The deal update was sent, but HubSpot still shows a different current teacher. Check the deal.';
+  return out;
+}
+
+// the migration's booking-log rows for the leaving teacher: marked Cancelled (their calendar events are removed by the clean-up)
+function _mrvMarkLog(jlid, teacher) {
+  var n = 0;
+  try {
+    var lg = getBookingLogForJlid(jlid), sh = _getClassBookingLogSheet();
+    ((lg && lg.success && lg.rows) || []).forEach(function(r) {
+      if (r.status !== 'Active' || String(r.eventTitle || '').indexOf('Reserved : ') === 0) return;
+      var t = String(r.teacherName || '').toLowerCase(), w = String(teacher || '').toLowerCase();
+      if (t && w && (t.indexOf(w) !== -1 || w.indexOf(t) !== -1)) { sh.getRange(r.rowIndex, 15).setValue('Cancelled'); n++; }
+    });
+  } catch (e) { Logger.log('[revoke] booking log: ' + e.message); }
+  return n;
+}
+
+// HubSpot tasks on the deal that the migration created for the leaving teacher ("Upskilling Required: <teacher> \u2192 ..."), not yet started
+function _mrvFindUpskillTasks(jlid, teacher) {
+  var deal = _mrvReadDeal(jlid);
+  if (deal.error) return { error: deal.error, ids: [] };
+  var H = { Authorization: 'Bearer ' + deal.token, 'Content-Type': 'application/json' };
+  var a = monitoredFetch('https://api.hubapi.com/crm/v4/objects/deals/' + deal.dealId + '/associations/tasks', { method: 'get', headers: H, muteHttpExceptions: true });
+  if (a.getResponseCode() !== 200) return { error: 'Could not list the deal\u2019s tasks (HTTP ' + a.getResponseCode() + ').', ids: [] };
+  var ids = ((JSON.parse(a.getContentText()).results) || []).map(function(r) { return String(r.toObjectId); });
+  if (!ids.length) return { ids: [], token: deal.token };
+  var rd = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tasks/batch/read', { method: 'post', headers: H, muteHttpExceptions: true,
+    payload: JSON.stringify({ properties: ['hs_task_subject', 'hs_task_status'], inputs: ids.map(function(i) { return { id: i }; }) }) });
+  if (rd.getResponseCode() !== 200) return { error: 'Could not read the deal\u2019s tasks (HTTP ' + rd.getResponseCode() + ').', ids: [] };
+  var want = ('Upskilling Required: ' + teacher + ' \u2192').toLowerCase();
+  var hit = ((JSON.parse(rd.getContentText()).results) || []).filter(function(t) {
+    var p = t.properties || {};
+    return String(p.hs_task_subject || '').toLowerCase().indexOf(want) === 0 && String(p.hs_task_status || '') !== 'COMPLETED';
+  }).map(function(t) { return t.id; });
+  return { ids: hit, token: deal.token };
+}
+function _mrvUndoUpskillTasks(jlid, teacher) {
+  var out = { removed: 0, failed: false, message: '' };
+  try {
+    var f = _mrvFindUpskillTasks(jlid, teacher);
+    if (f.error) { out.failed = true; out.message = f.error; return out; }
+    if (!f.ids.length) { out.message = 'No open upskilling task for ' + teacher + ' on the deal.'; return out; }
+    f.ids.forEach(function(id) {
+      var r = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tasks/' + id, { method: 'delete', headers: { Authorization: 'Bearer ' + f.token }, muteHttpExceptions: true });
+      if (r.getResponseCode() === 204 || r.getResponseCode() === 200) out.removed++; else out.failed = true;
+    });
+    out.message = out.failed ? 'Removed ' + out.removed + ' of ' + f.ids.length + ' upskilling task(s); HubSpot refused the rest. Delete them by hand.' : 'Removed ' + out.removed + ' upskilling task(s) for ' + teacher + ' from the deal.';
+    return out;
+  } catch (e) { out.failed = true; out.message = 'Could not remove the upskilling task: ' + e.message; return out; }
 }
 
 function _mrvScheduleText(sessions) { return sessions.map(function(s) { return s.day + ' at ' + s.time; }).join(', '); }
@@ -137,8 +248,10 @@ function runMigrationRevoke(opts) {
     if (d.skipBooking || pv.existing > 0) {
       step('book', 'Classes with ' + d.returnTeacher, 'skipped', d.skipBooking ? 'You chose to skip booking.' : 'Already has ' + pv.existing + ' future class(es) for this learner.');
     } else {
+      // the learner's class notes (zoom link, practice account login...) are kept, and the JetGuide is on the classes, as in the migration itself
+      var desc = ''; try { var ed = getExistingEventDescription(d.jlid); if (ed && ed.success) desc = ed.description || ''; } catch (de) {}
       var bk = bookClassesWithNewTeacher(d.jlid, learner, d.returnTeacher, d.sessions, d.course, d.startDate, d.iana, d.totalClasses,
-        (hs.parentEmail ? [hs.parentEmail] : []), d.performedBy || 'Migration revoke', hs.zoomLink || '', '', '', '');
+        (hs.parentEmail ? [hs.parentEmail] : []), d.performedBy || 'Migration revoke', hs.zoomLink || '', d.jetGuide || hs.jetGuideName || '', desc, '');
       if (bk && bk.success !== false) { booked = bk.occurrences || d.totalClasses; step('book', 'Classes with ' + d.returnTeacher, 'done', booked + ' classes booked.'); }
       else {
         step('book', 'Classes with ' + d.returnTeacher, 'failed', (bk && bk.message) || 'Booking failed.');
@@ -151,6 +264,26 @@ function runMigrationRevoke(opts) {
     var cx = cancelOldTeacherFutureClasses(d.jlid, d.removeTeacher, d.returnTeacher, { performedBy: d.performedBy, learner: learner });
     step('cancel', d.removeTeacher + '’s future classes', cx.success ? (cx.none ? 'skipped' : 'done') : 'failed', cx.message);
     if (!cx.success) allOk = false;
+
+    var marked = _mrvMarkLog(d.jlid, d.removeTeacher);
+    if (marked) step('log', 'Booking log', 'done', marked + ' booking row(s) of ' + d.removeTeacher + ' marked Cancelled.');
+
+    // the deal: what the migration changed is put back
+    var du = _mrvUndoDeal(d.jlid, d.returnTeacher);
+    step('deal', 'HubSpot deal', du.success ? 'done' : 'failed', du.message);
+    if (!du.success) allOk = false;
+
+    // the upskilling task the migration made for the new teacher's TP manager (the certificate is left alone)
+    var ut = _mrvUndoUpskillTasks(d.jlid, d.removeTeacher);
+    step('task', 'Upskilling task', ut.failed ? 'failed' : (ut.removed ? 'done' : 'skipped'), ut.message);
+    if (ut.failed) allOk = false;
+
+    // the practice document: access back to the returning teacher, the leaving teacher loses it
+    if (hs.practiceDocumentLink) {
+      var pdr = _updateExistingPracticeDocTeacher(hs.practiceDocumentLink, d.returnTeacher);
+      step('doc', 'Practice document', pdr.success ? 'done' : 'failed', pdr.success ? d.returnTeacher + ' has access' + (pdr.removed.length ? '; access removed for ' + pdr.removed.join(', ') : '') + '.' : (pdr.error || 'the sharing could not be updated'));
+      if (!pdr.success) allOk = false;
+    } else step('doc', 'Practice document', 'skipped', 'The deal has no practice document link.');
 
     // 3. the ticket
     var tk = MIG_AUTO.cancelTicket(d.jlid, JL_REVOKE_REASON, false);
@@ -193,17 +326,24 @@ function runMigrationRevoke(opts) {
     if (failed.length || !sent) allOk = false;
     try { _logDeliveries({ jlid: d.jlid, learner: learner }, Utilities.getUuid(), out.deliveries, 'Migration revoke'); } catch (le) {}
 
-    // 5. the teacher who is losing the learner
-    var rinfo = {}; try { rinfo = _lookupTeacherCalendarInfo(d.removeTeacher) || {}; } catch (e4) {}
-    if (rinfo.email) {
+    // 5. both teachers hear about it, in the same layout as the parent email, with their TP and CLS copied
+    var tRet = _lfTeacher(d.returnTeacher), tRem = _lfTeacher(d.removeTeacher);
+    var clsMgr = ''; try { clsMgr = d.clsManager ? (findClsEmailByManagerName(d.clsManager) || '') : ''; } catch (ce) {}
+    var cc = []; [clsMgr, tRet.clsEmail, tRem.clsEmail, tRet.tpEmail, tRem.tpEmail].forEach(function(e) { e = String(e || '').trim(); if (e && cc.indexOf(e.toLowerCase()) === -1 && [tRet.email, tRem.email].map(function(x) { return String(x || '').toLowerCase(); }).indexOf(e.toLowerCase()) === -1) cc.push(e.toLowerCase()); });
+    var tdata = { learner: learner, jlid: d.jlid, course: d.course || hs.course || '', returnTeacher: d.returnTeacher, removeTeacher: d.removeTeacher, startDate: d.startDate, clsManager: d.clsManager || '', booked: booked,
+      classSessions: d.sessions };
+    try { tdata.classSessions = _enrichSessionsWithCET(d.sessions, d.iana); } catch (ee) {}
+    var mails = [
+      { key: 'teacher_back', label: d.returnTeacher + ' told', to: tRet.email, subject: 'Realignment: ' + learner + ' (' + d.jlid + ') continues with you', mode: 'back', toName: d.returnTeacher },
+      { key: 'teacher_gone', label: d.removeTeacher + ' told', to: tRem.email, subject: 'Migration cancelled: ' + learner + ' (' + d.jlid + ')', mode: 'gone', toName: d.removeTeacher }
+    ];
+    mails.forEach(function(m) {
+      if (!m.to) { step(m.key, m.label, 'failed', 'No email in the teacher sheet. Tell them yourself.'); allOk = false; return; }
       try {
-        var html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1f2937;">Hi ' + escapeHtmlServer_(d.removeTeacher) + ',<br><br>'
-          + 'The migration of <b>' + escapeHtmlServer_(learner) + '</b> (' + escapeHtmlServer_(d.jlid) + ') to you has been cancelled. ' + escapeHtmlServer_(d.returnTeacher) + ' will continue teaching ' + escapeHtmlServer_(learner) + '.<br><br>'
-          + 'Your future classes for this learner have been removed from the calendar. Classes already taught are not affected.<br><br>Thank you,<br>Team JetLearn</div>';
-        sendAppMail({ to: rinfo.email, subject: 'Migration cancelled: ' + learner + ' (' + d.jlid + ')', htmlBody: html });
-        step('teacher', d.removeTeacher + ' told', 'done', 'Email sent to ' + rinfo.email + '.');
-      } catch (te) { step('teacher', d.removeTeacher + ' told', 'failed', te.message); allOk = false; }
-    } else { step('teacher', d.removeTeacher + ' told', 'failed', 'No email in the teacher sheet. Tell them yourself.'); allOk = false; }
+        sendTrackedEmail({ to: m.to, cc: cc.join(','), subject: m.subject, jlid: d.jlid, htmlBody: getRevokeTeacherEmailHTML(Object.assign({}, tdata, { mode: m.mode, toName: m.toName })) });
+        step(m.key, m.label, 'done', 'Email sent to ' + m.to + (cc.length ? ', copied to ' + cc.join(', ') : '') + '.');
+      } catch (te) { step(m.key, m.label, 'failed', te.message); allOk = false; }
+    });
 
     out.success = allOk;
     out.message = allOk ? 'Migration revoked: ' + learner + ' is back with ' + d.returnTeacher + '.' : 'Revoke finished with problems. Read the steps below and fix what failed.';
@@ -217,3 +357,11 @@ function runMigrationRevoke(opts) {
 }
 
 function escapeHtmlServer_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+// teacher emails of a revoke use the same HTML layout as the migration emails (RevokeTeacherTemplate.html is the old-teacher template with revoke wording)
+function getRevokeTeacherEmailHTML(data) {
+  var template = HtmlService.createTemplateFromFile('RevokeTeacherTemplate');
+  template.data = data;
+  template.comments = '';
+  return template.evaluate().getContent();
+}
