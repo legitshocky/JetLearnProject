@@ -5019,6 +5019,7 @@ function collectEmailFormData(emailType) {
                     return '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" class="otsSlot" value="' + i + '"' + (i < 3 ? ' checked' : '') + '><span>' + escapeHtml(x.parent) + (x.parent === x.cet ? '' : ' <span style="color:#596275;">(' + escapeHtml(x.cet) + ')<\/span>') + '<\/span><\/label>';
                   }).join('') + '<\/div>'
                 + '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="otsPref" checked>With fewer than 3, ask for their preference<\/label>'
+                + '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="otsHold" checked>Hold these slots for 48 hours<\/label>'
                 + '<div id="otsShareMsg" style="margin:6px 0;color:#b91c1c;"><\/div>' + _otsBtn('Send slots to parent', 'otsSendSlots()', true) + '<\/div>';
         }).withFailureHandler(function(e) { box.innerHTML = '<div style="color:#b91c1c;">' + escapeHtml((e && e.message) || String(e)) + '<\/div>' + _otsBtn('Try again', 'otsSlots()'); }).getShareSlots(teacher, _otsForm);
     }
@@ -5028,6 +5029,7 @@ function collectEmailFormData(emailType) {
         if (!picked.length || picked.length > 3) { msg.textContent = 'Pick 1 to 3 slots.'; return; }
         if (!confirm('Send these slots to the parent on WhatsApp?\n\n' + picked.map(function(x) { return x.parent; }).join('\n'))) return;
         var pref = document.getElementById('otsPref').checked;
+        var hold = document.getElementById('otsHold').checked;
         var button = box.querySelector('button'); button.disabled = true;
         msg.style.color = '#596275'; msg.textContent = 'Sending…';
         var fail = function(m) { button.disabled = false; msg.style.color = '#b91c1c'; msg.textContent = m; };
@@ -5035,7 +5037,7 @@ function collectEmailFormData(emailType) {
             if (!r || !r.success) return fail((r && r.message) || 'Not sent.');
             box.innerHTML = '<div style="color:#15803d;">' + escapeHtml(r.message) + '<\/div>';
         }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); })
-          .sendShareSlots(Object.assign({}, _otsForm, { teacherName: _otsForm.shareTeacher }), picked, pref);
+          .sendShareSlots(Object.assign({}, _otsForm, { teacherName: _otsForm.shareTeacher }), picked, pref, hold ? (_otsWho() || 'Ops') : '');
     }
     function otsApply() {
         var v = function(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
@@ -12203,6 +12205,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V11.25': [
+      "**Command centre**: Open and Run now load the migration form for that learner.",
+      "**Hold a slot**: reserve a teacher's time for 48 hours while the parent decides. It releases itself, or press Release."
+    ],
     'V11.24': [
       "**Share slots**: fixed the \"Out of memory\" error when reading calendars."
     ],
@@ -15773,12 +15779,14 @@ function _triOfferHtml(r) {
     html += '<div style="font-size:0.86rem;background:#fef3c7;color:#92400e;border-radius:8px;padding:9px 12px;margin-bottom:8px;">Offered: <b>' + escapeHtml(r.offer.teacher) + '<\/b>, ' + escapeHtml(_triSlotsText(r.offer.slots))
       + '<div style="margin-top:6px;"><button type="button" style="' + btn + '" onclick="triAgreed(\'' + j + '\', this)">Parent agreed<\/button><\/div><\/div>';
   }
+  html += _triHoldsHtml(r);
   var list = _triOfferList(r.jlid);
   if (!list.length) html += '<div style="font-size:0.82rem;color:#64748b;">Press <b>Find teachers<\/b> below. Teachers free at the class time, or just before and after it, appear here.<\/div>';
   else html += (list.some(function(o) { return _triSameTime(r, o.slots); }) ? '<div style="font-size:0.8rem;color:#15803d;margin-bottom:6px;">Free at the current class time: the time does not change, so no slot needs to be offered.<\/div>' : '') + list.map(function(o, i) {
     var when = o.shiftMin === 0 ? 'class time' : Math.abs(o.shiftMin) + ' min ' + (o.shiftMin < 0 ? 'earlier' : 'later');
     return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-bottom:5px;font-size:0.84rem;">'
       + '<div><b>' + escapeHtml(o.teacher) + '<\/b> · ' + escapeHtml(_triSlotsText(o.slots)) + '<div style="color:' + (o.shiftMin === 0 ? '#15803d' : '#92400e') + ';font-size:0.78rem;">' + when + (o.progress ? ' · course ' + escapeHtml(o.progress) : '') + '<\/div><\/div>'
+      + '<button type="button" style="' + btn + '" onclick="triHold(\'' + j + '\',' + i + ', this)">Hold 48h<\/button>'
       + (_triSameTime(r, o.slots)
         ? '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;"><button type="button" style="' + btn + 'background:#16181d;color:#fff;" onclick="triUseTeacher(\'' + j + '\',' + i + ', this)">Use this teacher<\/button>'
           + '<button type="button" style="' + btn + '" onclick="triOffer(\'' + j + '\',' + i + ')">Tell parent first<\/button><\/span><\/div>'
@@ -15813,6 +15821,50 @@ function _triSameTime(r, slots) {
   if (!m) return false;
   var h = (+m[1] % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
   return String(slots[0].day).toLowerCase() === String(r.classDay).trim().toLowerCase() && slots[0].time === ('0' + h).slice(-2) + ':' + (m[2] || '00');
+}
+
+// Running holds for this learner, loaded once per ticket
+function _triHoldsHtml(r) {
+  var ui = _triState(r.jlid), j = escapeHtml(r.jlid);
+  if (!ui.holds) { _triLoadHolds(r.jlid); return ''; }
+  return ui.holds.map(function(h) {
+    return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;background:#e0f2fe;color:#075985;border-radius:8px;padding:7px 10px;margin-bottom:5px;font-size:0.84rem;">'
+      + '<div>Held: <b>' + escapeHtml(h.teacher) + '<\/b>, ' + escapeHtml(_triSlotsText(h.slots)) + '<div style="font-size:0.78rem;">until ' + escapeHtml(new Date(h.expires).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })) + (h.who ? ' · by ' + escapeHtml(h.who) : '') + '<\/div><\/div>'
+      + '<button type="button" style="border:1px solid #bae6fd;background:#fff;border-radius:8px;padding:5px 10px;font-size:0.8rem;cursor:pointer;" onclick="triRelease(\'' + j + '\',\'' + escapeHtml(h.id) + '\', this)">Release<\/button><\/div>';
+  }).join('');
+}
+
+function _triLoadHolds(jlid) {
+  var ui = _triState(jlid);
+  ui.holds = [];
+  google.script.run.withSuccessHandler(function(res) {
+    ui.holds = (res && res.holds) || [];
+    if (ui.holds.length && _triSelJlid === jlid) triRender();
+  }).withFailureHandler(function() {}).getSlotHolds(jlid);
+}
+
+function triHold(jlid, i, btn) {
+  var r = _triRow(jlid), o = _triOfferList(jlid)[i];
+  if (!r || !o) return;
+  if (!confirm('Hold ' + _triSlotsText(o.slots) + ' with ' + o.teacher + ' for 48 hours?\n\nIt shows as Reserved on the class and teacher calendars. No invite emails.')) return;
+  btn.disabled = true; btn.textContent = 'Holding…';
+  var fail = function(m) { btn.disabled = false; btn.textContent = 'Hold 48h'; showToast('error', 'Not held', m); };
+  google.script.run.withSuccessHandler(function(res) {
+    if (!res || !res.success) return fail((res && res.message) || 'Unknown error');
+    showToast('success', 'Slot held', res.message);
+    var ui = _triState(jlid); ui.holds = (ui.holds || []).concat(res.hold); triRender();
+  }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); })
+    .holdSlots(jlid, r.learner, o.teacher, o.slots, r.course || '', _otsWho());
+}
+
+function triRelease(jlid, id, btn) {
+  if (!confirm('Release this hold? The Reserved entries are removed from the calendars.')) return;
+  btn.disabled = true;
+  var fail = function(m) { btn.disabled = false; showToast('error', 'Not released', m); };
+  google.script.run.withSuccessHandler(function(res) {
+    if (!res || !res.success) return fail((res && res.message) || 'Unknown error');
+    var ui = _triState(jlid); ui.holds = (ui.holds || []).filter(function(h) { return h.id !== id; }); triRender();
+  }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); }).releaseSlotHold(id);
 }
 
 function triUseTeacher(jlid, i, btn) {
@@ -15960,7 +16012,15 @@ function _triCardRow(r) {
     + '<span>' + escapeHtml(r.oldTeacher || '—') + ' → ' + escapeHtml(r.newTeacher || '?') + '<small>' + escapeHtml([r.classDay, String(r.classTime || '').replace(/_/g, ' ')].filter(Boolean).join(' ')) + ' CET<\/small><\/span>'
     + '<span>' + _triTag(kind[0], kind[1]) + '<small>' + escapeHtml([r.raisedBy, r.timeline].filter(Boolean).join(' · ')) + '<\/small><\/span>'
     + '<span>' + _triTag(r.daysWaiting + ' d', age) + '<\/span>'
-    + '<span class="tri-go">' + kind[2] + '<\/span><\/button>';
+    + '<span class="tri-go" onclick="event.stopPropagation();triGo(\'' + escapeHtml(r.jlid) + '\',\'' + kind[2] + '\')">' + kind[2] + '<\/span><\/button>';
+}
+
+// The button at the end of a row: Open and Run load the migration form; the others go to the ticket's actions.
+function triGo(jlid, action) {
+  triSelect(jlid);
+  if (action === 'Open' || action === 'Run') return rtmOpen(jlid);
+  var det = document.getElementById('triDetail');
+  if (det) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function _triTag(text, tone) {

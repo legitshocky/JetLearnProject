@@ -92,7 +92,7 @@ function getShareSlots(teacherName, form) {
 }
 
 // Sends the chosen slots. Empty places read "N/A"; the first empty one can ask for the parent's preference instead.
-function sendShareSlots(form, slots, askPreference) {
+function sendShareSlots(form, slots, askPreference, holdBy) {
   try {
     var picked = (slots || []).filter(function(x) { return x && x.parent; }).slice(0, 3);
     slots = picked.map(function(x) { return x.parent; });   // the parent only ever sees their own time
@@ -106,13 +106,23 @@ function sendShareSlots(form, slots, askPreference) {
     var teacher = (t && t.prefix ? String(t.prefix).trim().replace(/\.?$/, '.') + ' ' : '') + form.teacherName;
     var values = slots.slice();
     while (values.length < 3) { values.push(askPreference && values.length === slots.length ? SHARE_ASK : 'N/A'); }
+    var held = '';
+    if (holdBy) {
+      var parsed = picked.map(function(x) {
+        var m = String(x.cet).match(/^(\w+) (\d{1,2}) (AM|PM)/);
+        return { day: m[1], time: ('0' + ((+m[2] % 12) + (m[3] === 'PM' ? 12 : 0))).slice(-2) + ':00' };
+      });
+      var h = holdSlots(form.jlid, form.learnerName || p.dealname, form.teacherName, parsed, form.course, holdBy);
+      if (!h.success) return { success: false, message: 'Nothing was sent, the slots could not be held. ' + h.message };
+      held = ' Held for 48 hours.';
+    }
     var res = sendWatiMessage(phone, SHARE_TEMPLATE, [
       { name: 'learner', value: form.learnerName || p.dealname || '' }, { name: 'current_teacher', value: '*' + teacher + '*' },
       { name: 'Slot1', value: values[0] }, { name: 'Slot2', value: values[1] }, { name: 'Slot3', value: values[2] }
     ]);
     if (!res || !res.success) return { success: false, message: 'WhatsApp did not send: ' + ((res && (res.error || res.message)) || 'unknown error') };
     var noted = _otsWriteNote(form.dealId, 'Requested Day and Time : TBD<br>Teacher : ' + form.teacherName + '<br>Slots shared with parent : ' + picked.map(function(x) { return x.parent + (x.parent === x.cet ? '' : ' (' + x.cet + ')'); }).join(', '));
-    return { success: true, message: 'Slots sent to the parent.' + (noted ? '' : ' The note could not be added.') };
+    return { success: true, message: 'Slots sent to the parent.' + held + (noted ? '' : ' The note could not be added.') };
   } catch (e) {
     Logger.log('[SHARE send] ' + e.message);
     return { success: false, message: e.message };
