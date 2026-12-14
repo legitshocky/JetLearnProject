@@ -112,6 +112,9 @@ var KIT_COL = {
   TEACHER_TOLD_ETA:        61,  // the delivery date the teacher was last told
   TEACHER_STAGE:           62,  // ordered / delayed / reminder / check_cls / delivered / reorder / cancelled
   TEACHER_REMINDED_AT:     63,
+  // Third delivery reminder (BN, BO)
+  FOLLOWUP3_SENT:          66,
+  FOLLOWUP3_SENT_AT:       67,
   // Address change tracking (BL, BM): the address we held when the parent was last asked, and whether they simply confirmed it
   ADDR_PREV:               64,  // the address on file at the time of the latest request / confirmation
   ADDR_OUTCOME:            65   // 'confirmed' when the parent tapped "Yes, Same Address"
@@ -323,7 +326,9 @@ var KIT_UNSHIPPABLE_COUNTRIES = [
   'south africa', 'south sudan', 'sudan', 'tanzania', 'togo', 'tunisia', 'uganda', 'zambia', 'zimbabwe',
   // Middle East
   'saudi arabia', 'ksa', 'qatar', 'kuwait', 'bahrain', 'iran', 'iraq', 'jordan', 'lebanon', 'israel',
-  'palestine', 'state of palestine', 'syria', 'yemen', 'oman'
+  'palestine', 'state of palestine', 'syria', 'yemen', 'oman',
+  // South Asia (India is shippable)
+  'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'bhutan', 'maldives', 'afghanistan'
 ];
 // Names that contain a blocked name but ARE shippable
 var KIT_COUNTRY_EXCEPTIONS = ['papua new guinea'];
@@ -338,7 +343,7 @@ function _kitNormCountry(country) {
 }
 
 // Two-letter codes (HubSpot can hold either a name or an ISO code) — only matched when the WHOLE value is the code
-var KIT_UNSHIPPABLE_ISO = ['dz','ao','bj','bw','bf','bi','cv','cm','cf','td','km','cg','cd','dj','eg','gq','er','sz','et','ga','gm','gh','gn','gw','ci','ke','ls','lr','ly','mg','mw','ml','mr','mu','ma','mz','na','ne','ng','rw','st','sn','sc','sl','so','za','ss','sd','tz','tg','tn','ug','zm','zw','sa','qa','kw','bh','ir','iq','jo','lb','il','ps','sy','ye','om'];
+var KIT_UNSHIPPABLE_ISO = ['dz','ao','bj','bw','bf','bi','cv','cm','cf','td','km','cg','cd','dj','eg','gq','er','sz','et','ga','gm','gh','gn','gw','ci','ke','ls','lr','ly','mg','mw','ml','mr','mu','ma','mz','na','ne','ng','rw','st','sn','sc','sl','so','za','ss','sd','tz','tg','tn','ug','zm','zw','sa','qa','kw','bh','ir','iq','jo','lb','il','ps','sy','ye','om','pk','bd','lk','np','bt','mv','af'];
 
 function _kitCountryBlocked(country) {
   var c = _kitNormCountry(country);
@@ -2253,12 +2258,59 @@ function sendKitFollowUps() {
 
     Logger.log('[KitTracking] sendKitFollowUps done. 2nd reminders sent: ' + sent2);
 
-    // ── 3rd pass: Escalate to CLS after 2nd reminder unanswered 2+ days ──────
+    // ── 3rd reminder: 2nd one unanswered 2+ days ──────────────────────────
+    var haveCols = sheet.getMaxColumns();
+    if (haveCols < KIT_COL.FOLLOWUP3_SENT_AT) sheet.insertColumnsAfter(haveCols, KIT_COL.FOLLOWUP3_SENT_AT - haveCols);
+    sheet.getRange(1, KIT_COL.FOLLOWUP3_SENT, 1, 2).setValues([['Follow-up 3 Sent', 'Follow-up 3 Sent At']]);
+    var sent3 = 0;
+    var recentLimit = new Date(today);
+    recentLimit.setDate(recentLimit.getDate() - 10);
+    var rows3r = sheet.getRange(2, 1, lastRow - 1, KIT_COL.FOLLOWUP3_SENT_AT).getValues();
+
+    rows3r.forEach(function(row, idx) {
+      var sheetRow = idx + 2;
+      var isTrue = function(col) { return String(row[col - 1] || '').trim().toUpperCase() === 'TRUE'; };
+
+      if (String(row[KIT_COL.DELIVERY_DATE - 1] || '').trim() || String(row[KIT_COL.PARENT_RESPONSE - 1] || '').trim()) return;
+      if (isTrue(KIT_COL.REFUNDED) || isTrue(KIT_COL.ESCALATED) || isTrue(KIT_COL.FOLLOWUP3_SENT) || !isTrue(KIT_COL.FOLLOWUP2_SENT)) return;
+
+      var at2 = row[KIT_COL.FOLLOWUP2_SENT_AT - 1];
+      var sent2At = (at2 instanceof Date) ? at2 : (at2 ? new Date(at2) : null);
+      if (!sent2At || isNaN(sent2At.getTime())) return;
+      sent2At.setHours(0, 0, 0, 0);
+      // Older rows are left to the escalation step, so no stale reminders go out
+      if (sent2At > twoDaysAgo || sent2At < recentLimit) return;
+
+      var phone = String(row[KIT_COL.PHONE_SENT_TO - 1] || '').trim();
+      if (!phone) return;
+      var learnerName = String(row[KIT_COL.LEARNER_NAME - 1] || '').trim();
+      var parentName  = learnerName || 'Parent';
+      var jlid        = String(row[KIT_COL.JLID - 1] || '').trim();
+      if (jlid) {
+        try {
+          var hs3r = fetchHubspotByJlid(jlid);
+          if (hs3r && hs3r.success && hs3r.data.parentName) parentName = hs3r.data.parentName;
+        } catch (he3) {}
+      }
+
+      sendWatiMessage(phone, 'migration_kit_fup_sent_by_us', [
+        { name: 'Parent',   value: parentName },
+        { name: 'Kit_name', value: String(row[KIT_COL.KIT - 1] || '').trim() },
+        { name: 'Learner',  value: learnerName }
+      ]);
+      sheet.getRange(sheetRow, KIT_COL.FOLLOWUP3_SENT).setValue('TRUE');
+      sheet.getRange(sheetRow, KIT_COL.FOLLOWUP3_SENT_AT).setValue(new Date());
+      sent3++;
+    });
+
+    Logger.log('[KitTracking] sendKitFollowUps done. 3rd reminders sent: ' + sent3);
+
+    // ── Escalate to CLS after the last reminder is unanswered 2+ days ────────
     var escalated = 0;
     var twoDaysAgo2 = new Date(today);
     twoDaysAgo2.setDate(twoDaysAgo2.getDate() - 2);
 
-    var rows3 = sheet.getRange(2, 1, lastRow - 1, KIT_COL.ESCALATED_AT).getValues();
+    var rows3 = sheet.getRange(2, 1, lastRow - 1, KIT_COL.FOLLOWUP3_SENT_AT).getValues();
 
     rows3.forEach(function(row, idx) {
       var sheetRow = idx + 2;
@@ -2281,6 +2333,14 @@ function sendKitFollowUps() {
       if (!sentAt2 || isNaN(sentAt2.getTime())) return;
       sentAt2.setHours(0,0,0,0);
       if (sentAt2 > twoDaysAgo2) return; // not 2 days old yet
+      // A recent 2nd reminder must be followed by the 3rd (and 2 quiet days) before CLS is told
+      if (sentAt2 >= recentLimit && String(row[KIT_COL.PHONE_SENT_TO - 1] || '').trim()) {
+        var at3 = row[KIT_COL.FOLLOWUP3_SENT_AT - 1];
+        var sent3At = at3 ? new Date(at3) : null;
+        if (!sent3At || isNaN(sent3At.getTime())) return;
+        sent3At.setHours(0, 0, 0, 0);
+        if (sent3At > twoDaysAgo2) return;
+      }
 
       Logger.log('[KitTracking] Escalating row ' + sheetRow + ' JLID=' + jlid);
 
@@ -2385,7 +2445,7 @@ function _sendKitEscalationEmail(d) {
     var body =
       '<p>Hi ' + (d.clsManagerName || 'Team') + ',</p>' +
       '<p>The kit follow-up sequence for the learner below has completed. ' +
-      'Two WhatsApp reminders were sent but <strong>no response was received</strong>. ' +
+      'WhatsApp reminders were sent but <strong>no response was received</strong>. ' +
       'The kit has not been confirmed as delivered.</p>' +
       '<table style="border-collapse:collapse;font-family:sans-serif;font-size:14px;">' +
       '<tr><td style="padding:4px 16px 4px 0"><strong>JLID</strong></td><td>' + (d.jlid || '—') + '</td></tr>' +

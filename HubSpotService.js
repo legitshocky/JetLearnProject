@@ -4026,6 +4026,8 @@ function fetchPersonaSmartData(jlid) {
     contextData.migrationReason = ticketResult.reason || "";
     contextData.ticketId    = ticketResult.ticketId || '';
     contextData.ticketStage = (ticketResult.rawProperties || {}).hs_pipeline_stage || '';
+    contextData.classDay  = ticketResult.classDay || '';   // ticket class times are saved in CET
+    contextData.classTime = ticketResult.classTime || '';
 
     const props = ticketResult.rawProperties || {};
     contextData.futureCourse1 = getCourseLabel(props.future_course_1) || "";

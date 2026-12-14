@@ -623,7 +623,7 @@ var MIG_AUTO = (function() {
         + 'Plan (JSON):\n' + JSON.stringify(plan) + '\n\n'
         + 'Answer with JSON only: {"verdict":"ok"|"hold","issues":["short plain sentence"],"summary":"one plain sentence of what will happen"}. '
         + 'Use "hold" ONLY when something is clearly wrong and would send wrong information to a parent or teacher. Minor style points are not issues.';
-      var out = JSON.parse(_callGemini([{ role: 'user', parts: [{ text: prompt }] }], null, 1024));
+      var out = JSON.parse(_callGemini([{ role: 'user', parts: [{ text: prompt }] }], _fastGeminiModel(), 1024));
       res = { available: true, verdict: out.verdict === 'hold' ? 'hold' : 'ok', issues: (out.issues || []).slice(0, 4), summary: String(out.summary || '') };
       try { CacheService.getScriptCache().put(key, JSON.stringify(res), 21600); } catch (e) {}
     } catch (e) {
@@ -896,6 +896,14 @@ var MIG_AUTO = (function() {
 
   // ── Main entry point — called by GAS time trigger ───────────────────────────
   function run() {
+    // Unattended migration is OFF unless the Script Property MIG_AUTO_ENABLED is exactly "true".
+    // Running a migration from the app is not affected.
+    if (PropertiesService.getScriptProperties().getProperty('MIG_AUTO_ENABLED') === 'true') _runTickets();
+    else Logger.log('[MIG_AUTO] Unattended migration is off; run migrations from the app.');
+    _lateFormScan();
+  }
+
+  function _runTickets() {
     var cache = CacheService.getScriptCache();
     // Only one run at a time (a long run must not be overtaken by the next 10-min trigger).
     // NOT LockService.getScriptLock() — the API monitor takes that lock on every HubSpot call.
@@ -922,7 +930,9 @@ var MIG_AUTO = (function() {
     } finally {
       try { cache.remove('MIG_AUTO_RUNNING'); } catch(e) {}
     }
+  }
 
+  function _lateFormScan() {
     // Course-change forms filed less than 4 weeks before a kit course: tell the teacher (once per ticket)
     try { if (typeof scanLateMigrationForms === 'function') scanLateMigrationForms(); } catch (lf) { Logger.log('[MIG_AUTO] late-form scan failed: ' + lf.message); }
     Logger.log('[MIG_AUTO] === Run complete ==='); 
@@ -990,7 +1000,10 @@ var MIG_AUTO = (function() {
   function _checkKey(jlid, teacher) { return 'MIG_CHECKED_' + String(jlid || '').trim() + '_' + String(teacher || '').trim(); }
 
   function verifyForJlid(jlid, overrideNewTeacher) {
-    return _progRun(jlid, function() { return _verifyCore(jlid, overrideNewTeacher); });
+    var res = _progRun(jlid, function() { return _verifyCore(jlid, overrideNewTeacher); });
+    // keep the check's step times: the run that follows starts a fresh step list
+    try { var c = CacheService.getScriptCache(), st = c.get('migprog_' + String(jlid || '').trim()); if (st) c.put('migver_' + String(jlid || '').trim(), st, 1800); } catch (e) {}
+    return res;
   }
 
   function _verifyCore(jlid, overrideNewTeacher) {

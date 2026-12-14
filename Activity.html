@@ -1,0 +1,114 @@
+<script>
+// "What is running" box. Every call the app makes to the server goes through google.script.run, so wrapping it
+// here shows all background work on every page: what it is, how long it has taken, and whether it worked.
+(function() {
+  if (!window.google || !google.script || !google.script.run || !window.Proxy) return;
+  var real = google.script.run;
+  // Only things the user runs or looks up. Pages loading their own data, sign-in and housekeeping stay quiet.
+  var SHOW = /^_?(check|search|find|lookup|triage|send|run|submit|save|add|update|apply|move|mark|confirm|create|generate|delete|remove|close|assign|sync|preview|book|fetch|revoke|migrate|execute|process|upload|cancel|reopen|remind|schedule|gcSend)|^(getSlotOffer|getTeacherFitCheck|getTicketTimeline)$/i;
+  var QUIET = /progress$|^log|heartbeat|ping|keepAlive|auth|session|password/i;
+  var lastAction = 0;
+  if (document.addEventListener) ['click', 'change', 'keydown'].forEach(function(type) {
+    document.addEventListener(type, function(e) { if (type !== 'keydown' || e.key === 'Enter') lastAction = Date.now(); }, true);
+  });
+  function onLoginPage() {
+    var p = document.getElementById && document.getElementById('loginPage');
+    return !!(p && p.offsetParent !== null && p.getClientRects().length);
+  }
+  var VERBS = { get: 'Loading', load: 'Loading', fetch: 'Fetching', check: 'Checking', search: 'Searching', find: 'Finding', send: 'Sending', save: 'Saving',
+    add: 'Adding', update: 'Updating', apply: 'Updating', move: 'Moving', mark: 'Recording', confirm: 'Confirming', create: 'Creating', generate: 'Creating',
+    delete: 'Removing', remove: 'Removing', close: 'Closing', run: 'Running', submit: 'Submitting', triage: 'Working out', preview: 'Preparing', sync: 'Syncing' };
+  var NAMES = {
+    checkClassTimeAgainstCalendar: 'Checking the class calendar', getTriageTickets: 'Loading tickets from HubSpot', triageSuggest: 'Finding teachers',
+    getSlotOffer: 'Preparing the parent message', sendSlotOffer: 'Sending the WhatsApp offer', getTicketTimeline: 'Reading the ticket history',
+    getTeacherFitCheck: 'Checking the teacher', authenticateByEmail: 'Signing you in', runAutoMigrateForJlid: 'Running the migration',
+    getMigrationHybridData: 'Loading the migration details', aiAnalyseMigrationSchedule: 'Reading the class schedule (AI)',
+    fetchHubspotByJlid: 'Fetching the learner from HubSpot', assignSameSlot: 'Putting the teacher on the ticket'
+  };
+  var list = [], seq = 0, box = null, timer = null;
+
+  function label(name) {
+    if (NAMES[name]) return NAMES[name];
+    var words = String(name).replace(/^_+/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').split(/[ _]+/);
+    var verb = VERBS[words[0].toLowerCase()];
+    var rest = words.slice(verb ? 1 : 0).join(' ').toLowerCase()
+      .replace(/hubspot/g, 'HubSpot').replace(/\bwati\b/g, 'WhatsApp').replace(/\bjlid\b/g, 'learner ID');
+    return ((verb || 'Working on') + ' ' + rest).trim();
+  }
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  function draw() {
+    var now = Date.now();
+    list = list.filter(function(x) { return x.state !== 'ok' || now - x.end < 5000; });
+    // One box only: the app's own progress card (with its steps and Stop button) wins whenever it is up.
+    var card = document.querySelector && document.querySelector('#bgDock .bg-card');
+    var cardUp = !!(card && card.getClientRects().length);
+    if (cardUp) list = list.filter(function(x) { return x.state !== 'ok'; });
+    var shown = list.filter(function(x) { return x.state !== 'running' || now - x.start > 500; });
+    if (!box) {
+      if (!document.body) return;
+      box = document.createElement('div');
+      box.id = 'jlActivity';
+      box.setAttribute('role', 'status');
+      box.style.cssText = 'position:fixed;right:16px;bottom:56px;z-index:100001;width:330px;max-width:calc(100vw - 32px);max-height:45vh;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.16);font-size:13px;color:#1e293b;display:none;';
+      box.onclick = function(e) { if (e.target.getAttribute('data-close')) { list = list.filter(function(x) { return x.state === 'running'; }); draw(); } };
+      document.body.appendChild(box);
+    }
+    box.style.display = shown.length && !cardUp && !onLoginPage() ? 'block' : 'none';
+    var running = shown.filter(function(x) { return x.state === 'running'; }).length;
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid #eef0f3;font-weight:700;">'
+      + (running ? 'Running now (' + running + ')' : 'Finished') + '<span data-close="1" style="cursor:pointer;font-weight:400;color:#64748b;">Clear</span></div>'
+      + shown.map(function(x) {
+        var secs = Math.round(((x.end || now) - x.start) / 1000);
+        var icon = x.state === 'running' ? '<i class="fas fa-spinner fa-spin" style="color:#17171c;"></i>'
+          : x.state === 'ok' ? '<i class="fas fa-check-circle" style="color:#16a34a;"></i>' : '<i class="fas fa-times-circle" style="color:#dc2626;"></i>';
+        return '<div style="display:flex;gap:8px;padding:7px 12px;align-items:flex-start;">' + icon + '<span style="flex:1;min-width:0;">' + esc(x.label)
+          + (x.note ? '<span style="display:block;color:#b91c1c;">' + esc(x.note) + '</span>' : '') + '</span><span style="color:#94a3b8;white-space:nowrap;">' + secs + 's</span></div>';
+      }).join('');
+    if (!list.length && timer) { clearInterval(timer); timer = null; }
+  }
+
+  function start(name) {
+    // shown only right after a click, a choice or Enter (or as the next step of something already shown)
+    if (QUIET.test(name) || !SHOW.test(name) || Date.now() - lastAction > 3000 || onLoginPage()) return null;
+    var item = { id: ++seq, label: label(name), start: Date.now(), state: 'running' };
+    list.push(item);
+    if (!timer) timer = setInterval(draw, 500);
+    return item;
+  }
+
+  function done(item, ok, note) {
+    if (!item) return;
+    item.state = ok ? 'ok' : 'failed';
+    item.end = Date.now();
+    item.note = note ? String(note).slice(0, 160) : '';
+    draw();
+  }
+
+  function make(onOk, onFail, userObject, hasUser) {
+    return new Proxy({}, { get: function(_, key) {
+      if (key === 'withSuccessHandler') return function(h) { return make(h, onFail, userObject, hasUser); };
+      if (key === 'withFailureHandler') return function(h) { return make(onOk, h, userObject, hasUser); };
+      if (key === 'withUserObject') return function(u) { return make(onOk, onFail, u, true); };
+      return function() {
+        var item = start(key);
+        var runner = real.withSuccessHandler(function(res) {
+          var bad = res && res.success === false;
+          done(item, !bad, bad ? res.message : '');
+          if (item) lastAction = Date.now();
+          if (onOk) onOk(res, userObject);
+        }).withFailureHandler(function(err) {
+          done(item, false, (err && err.message) || String(err));
+          if (onFail) onFail(err, userObject); else if (window.console) console.error(err);
+        });
+        try { runner[key].apply(runner, arguments); }
+        catch (e) { done(item, false, e.message); throw e; }
+      };
+    } });
+  }
+
+  try { Object.defineProperty(google.script, 'run', { configurable: true, enumerable: true, get: function() { return make(null, null, undefined, false); } }); }
+  catch (e) { if (window.console) console.warn('[activity] not available', e); }
+})();
+</script>

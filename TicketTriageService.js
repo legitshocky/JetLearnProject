@@ -7,6 +7,9 @@
 // ═══════════════════════════════════════════════════════════════════════════
 var TRI_PIPELINE_ID = '66161281';
 var TRI_STAGES = { '128913747': 'Triggered', '128913748': 'WIP', '1030980247': 'CLS Rejected' };
+// The ticket desk also lists tickets waiting to be executed
+var TRI_DESK_STAGES = { '128913747': 'Triggered', '128913748': 'WIP', '1030980247': 'CLS Rejected', '128913749': 'Parent Approval', '1065336836': 'Execution Pending',
+  '128913750': 'TP Pending', '128913752': 'CLS Pending', '133755411': 'CLS Approved' };
 var TRI_CLS_REASONS = ['escalation on teacher', 'teacher performance issue', 'course change after prm', 'teacher change after prm',
   'escalation on teacher post migration', 'misalignment of teacher due to ops intervention only'];
 // Timezone words people write in notes -> IANA zones (DST handled by the zone).
@@ -50,30 +53,47 @@ function _triIsNa(v) { var s = String(v == null ? '' : v).trim().toLowerCase(); 
 // ── The list: tickets that still need a teacher ──────────────────────────────
 function getTriageTickets() {
   try {
-    var props = ['subject', 'learner_uid', 'hs_pipeline_stage', 'reason_of_migration__t_', 'current_course__t_', 'future_course_1', 'current_teacher__t_',
-      'notes___additional_comments', 'createdate', 'hs_lastmodifieddate'];
-    var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/search', {
-      method: 'post', headers: { 'Authorization': 'Bearer ' + _triToken(), 'Content-Type': 'application/json' },
-      payload: JSON.stringify({
-        filterGroups: [{ filters: [
+    var props = ['subject', 'learner_uid', 'hs_pipeline_stage', 'reason_of_migration__t_', 'current_course__t_', 'future_course_1', 'future_course_2',
+      'future_course_3', 'current_teacher__t_', 'new_teacher', 'regular_class_day__t_', 'regular_class_time__in_cet_',
+      'notes___additional_comments', 'createdate', 'hs_lastmodifieddate',
+      'form_filled_by_', 'hs_all_associated_contact_emails', 'migration_timeline', 'form_filled', 'pre_migration_last_class_conducted_date__t_'];
+    var found = [], after = null;
+    do {
+      var body = { filterGroups: [{ filters: [
           { propertyName: 'hs_pipeline', operator: 'EQ', value: TRI_PIPELINE_ID },
-          { propertyName: 'hs_pipeline_stage', operator: 'IN', values: Object.keys(TRI_STAGES) }
-        ] }],
-        properties: props, sorts: [{ propertyName: 'createdate', direction: 'ASCENDING' }], limit: 100
-      }), muteHttpExceptions: true
-    });
-    if (resp.getResponseCode() !== 200) return { success: false, message: 'HubSpot search failed (HTTP ' + resp.getResponseCode() + ').' };
+          { propertyName: 'hs_pipeline_stage', operator: 'IN', values: Object.keys(TRI_DESK_STAGES) }
+        ] }], properties: props, sorts: [{ propertyName: 'createdate', direction: 'ASCENDING' }], limit: 100 };
+      if (after) body.after = after;
+      var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/search', {
+        method: 'post', headers: { 'Authorization': 'Bearer ' + _triToken(), 'Content-Type': 'application/json' },
+        payload: JSON.stringify(body), muteHttpExceptions: true
+      });
+      if (resp.getResponseCode() !== 200) return { success: false, message: 'HubSpot search failed (HTTP ' + resp.getResponseCode() + ').' };
+      var page = JSON.parse(resp.getContentText());
+      found = found.concat(page.results || []);
+      after = page.paging && page.paging.next && page.paging.next.after;
+    } while (after && found.length < 500);
+    var offers = PropertiesService.getScriptProperties().getProperties();
     var now = new Date().getTime();
-    var rows = (JSON.parse(resp.getContentText()).results || []).map(function(t) {
+    var courseName = function(v) { return _triIsNa(v) ? '' : (getCourseLabel(v) || v); };
+    var staff = {};
+    var rows = found.map(function(t) {
       var p = t.properties || {};
       var reason = p.reason_of_migration__t_ || '';
+      var by = _triRaisedBy(p, staff);
       return {
+        raisedBy: by.name, raisedRole: by.role, raisedEmail: by.email, raisedOn: p.createdate || '',
+        timeline: p.migration_timeline || '', formTiming: p.form_filled || '', lastClass: String(p.pre_migration_last_class_conducted_date__t_ || '').slice(0, 10),
         ticketId: t.id, jlid: p.learner_uid || '',
         learner: String(p.subject || '').replace(/\s*-?\s*Migration Request Raised\s*$/i, '').trim() || p.learner_uid || '',
-        stage: p.hs_pipeline_stage, stageLabel: TRI_STAGES[p.hs_pipeline_stage] || '',
+        stage: p.hs_pipeline_stage, stageLabel: TRI_DESK_STAGES[p.hs_pipeline_stage] || '',
         reason: reason, needsCls: TRI_CLS_REASONS.indexOf(String(reason).trim().toLowerCase()) > -1,
         course: p.current_course__t_ ? (getCourseLabel(p.current_course__t_) || p.current_course__t_) : '',
-        nextCourse: _triIsNa(p.future_course_1) ? '' : (getCourseLabel(p.future_course_1) || p.future_course_1),
+        nextCourse: courseName(p.future_course_1), future2: courseName(p.future_course_2), future3: courseName(p.future_course_3),
+        newTeacher: p.new_teacher ? (getTeacherLabel(p.new_teacher) || p.new_teacher) : '',
+        parentTold: offers['DUE_TOLD_' + t.id] || '',
+        offer: offers['SLOT_OFFER_' + t.id] ? JSON.parse(offers['SLOT_OFFER_' + t.id]) : null,
+        classDay: p.regular_class_day__t_ || '', classTime: p.regular_class_time__in_cet_ || '',
         oldTeacher: p.current_teacher__t_ ? (getTeacherLabel(p.current_teacher__t_) || p.current_teacher__t_) : '',
         notes: _triIsNa(p.notes___additional_comments) ? '' : String(p.notes___additional_comments),
         daysWaiting: Math.max(0, Math.floor((now - new Date(p.createdate).getTime()) / 86400000))
@@ -82,6 +102,40 @@ function getTriageTickets() {
     return { success: true, rows: rows };
   } catch (e) {
     Logger.log('[Triage] list error: ' + e.message);
+    return { success: false, message: e.message };
+  }
+}
+
+// Who raised the ticket: the migration form stores the submitter as the ticket's contact
+function _triRaisedBy(p, memo) {
+  var email = String(p.form_filled_by_ || p.hs_all_associated_contact_emails || '').split(/[;,\s]+/).filter(Boolean)[0] || '';
+  email = email.toLowerCase();
+  if (!email) return { name: '', role: '', email: '' };
+  var teacher = p.current_teacher__t_ || '';
+  if (!(teacher in memo)) { try { memo[teacher] = _lfTeacher(getTeacherLabel(teacher) || teacher); } catch (e) { memo[teacher] = {}; } }
+  var tr = memo[teacher];
+  var role = email === String(tr.clsEmail || '').toLowerCase() ? 'CLS' : email === String(tr.tpEmail || '').toLowerCase() ? 'TP'
+    : /@jet-learn\.com$/.test(email) ? 'Ops' : 'Teacher';
+  var name = email.split('@')[0].replace(/\.?jetlearn$/, '').split(/[._]+/).filter(Boolean)
+    .map(function(w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+  return { name: name, role: role, email: email };
+}
+
+var TRI_STAGE_NAMES = { '128913747': 'Migration Triggered', '128913748': 'WIP', '128913750': 'TP Approval Pending', '128913752': 'CLS Approval Pending',
+  '1030980247': 'CLS Rejected', '133755411': 'CLS Approved', '128913749': 'Parent Approval Pending', '1065336836': 'Execution Pending', '128913753': 'Migration Completed' };
+
+// Every stage the ticket has been in, oldest first
+function getTicketTimeline(ticketId) {
+  try {
+    var resp = monitoredFetch('https://api.hubapi.com/crm/v3/objects/tickets/' + encodeURIComponent(ticketId) + '?propertiesWithHistory=hs_pipeline_stage',
+      { headers: { 'Authorization': 'Bearer ' + _triToken() }, muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return { success: false, message: 'Could not read the history (HTTP ' + resp.getResponseCode() + ').' };
+    var h = ((JSON.parse(resp.getContentText()).propertiesWithHistory || {}).hs_pipeline_stage) || [];
+    var steps = h.map(function(x) { return { stage: TRI_STAGE_NAMES[x.value] || x.value, at: x.timestamp }; })
+      .sort(function(a, b) { return new Date(a.at) - new Date(b.at); });
+    return { success: true, steps: steps };
+  } catch (e) {
+    Logger.log('[Triage] timeline error: ' + e.message);
     return { success: false, message: e.message };
   }
 }
@@ -195,14 +249,44 @@ function _triNearby(alternateSlots, slots) {
 }
 
 // The Teacher Intelligence engine (searchMatchingTeachers): live calendars, course readiness, audit, red flags, ranked
-function _triFromEngine(result, slots, course, otherCourse, need, warnings) {
+function _triCetSlots(slots, shiftMin) {
+  return slots.map(function(s) {
+    var d = new Date(s.startMs + shiftMin * 60000);
+    return { day: Utilities.formatDate(d, 'Europe/Paris', 'EEEE'), time: Utilities.formatDate(d, 'Europe/Paris', 'HH:mm') };
+  });
+}
+
+// Nobody free at the exact time: check just before and just after (9:30 -> 9:00 and 10:00; on the hour -> one hour either side)
+function _triCloseSlots(result, slots, course, others, warnings, started) {
+  if (result.candidates.some(function(c) { return c.offers && c.offers.length; })) return;
+  var halfPast = Utilities.formatDate(new Date(slots[0].startMs), 'Europe/Paris', 'mm') !== '00';
+  var step = halfPast ? 30 : 60;
+  [-step, step].forEach(function(shift) {
+    if (new Date().getTime() - started > 180000) { warnings.push('Ran out of time before checking every nearby hour.'); return; }
+    var shifted = slots.map(function(s) { return { startMs: s.startMs + shift * 60000, label: '' }; });
+    var res;
+    _progBegin('Checking ' + Math.abs(shift) + ' min ' + (shift < 0 ? 'earlier' : 'later'));
+    try {
+      res = searchMatchingTeachers({ currentCourse: course, futureCourse1: others[0] || '', futureCourse2: others[1] || '', futureCourse3: others[2] || '', learnerAge: '', techTraits: '', mathTraits: '', requestedSlots: _triEngineSlots(shifted) });
+    } catch (e) { _progEnd('Checking ' + Math.abs(shift) + ' min ' + (shift < 0 ? 'earlier' : 'later'), false, e.message); return; }
+    var free = ((res && res.results) || []).filter(function(t) { return t.slotFullMatch; });
+    free.forEach(function(t) {
+      var c = result.candidates.filter(function(x) { return x.teacher === t.teacherName; })[0];
+      if (!c) { c = { teacher: t.teacherName, fits: false, freeSlots: [], busySlots: [], nearby: [], offers: [], courseProgress: t.currentCourseProgress, redFlags: t.redFlagCount || 0 }; result.candidates.push(c); }
+      (c.offers = c.offers || []).push({ shiftMin: shift, slots: _triCetSlots(slots, shift) });
+    });
+    _progEnd('Checking ' + Math.abs(shift) + ' min ' + (shift < 0 ? 'earlier' : 'later'), true, free.length + ' free');
+  });
+}
+
+function _triFromEngine(result, slots, course, others, need, warnings) {
   if (typeof searchMatchingTeachers !== 'function') return false;
   var step = 'Asking the Teacher Intelligence search (calendars, course readiness, audits)';
   _progBegin(step);
   var t0 = new Date().getTime();
   var res;
   try {
-    res = searchMatchingTeachers({ currentCourse: course, futureCourse1: otherCourse || '', learnerAge: '', techTraits: '', mathTraits: '', requestedSlots: _triEngineSlots(slots) });
+    res = searchMatchingTeachers({ currentCourse: course, futureCourse1: others[0] || '', futureCourse2: others[1] || '', futureCourse3: others[2] || '', learnerAge: '', techTraits: '', mathTraits: '', requestedSlots: _triEngineSlots(slots) });
   } catch (e) { _progEnd(step, false, e.message); warnings.push('The Teacher Intelligence search failed (' + e.message + '); used the built-in calendar check instead.'); return false; }
   if (!res || !res.success) { _progEnd(step, false, (res && res.message) || 'no answer'); warnings.push('The Teacher Intelligence search returned no answer; used the built-in calendar check instead.'); return false; }
   var list = res.results || [];
@@ -216,6 +300,7 @@ function _triFromEngine(result, slots, course, otherCourse, need, warnings) {
       teacher: t.teacherName, fits: matched >= need, matchedCount: matched,
       freeSlots: t.slotFullMatch ? slots.map(function(s) { return s.label; }) : [],
       freeNote: (!t.slotFullMatch && matched > 0) ? 'free for ' + matched + ' of ' + slots.length + ' requested slots' : '',
+      offers: t.slotFullMatch ? [{ shiftMin: 0, slots: _triCetSlots(slots, 0) }] : [],
       nearby: nearby, busySlots: [], courseProgress: t.currentCourseProgress, otherCourseProgress: t.futureCourse1Progress || '',
       auditScore: isNaN(sc) ? null : sc, auditGrade: t.auditGrade || '', redFlags: t.redFlagCount || 0, rank: idx
     });
@@ -409,7 +494,15 @@ function _triSuggestCore(jlid) {
   var cr = { course: focus.primary, source: focus.source };
   var hinted = _triResolveCourse(req.courseHint, ticket, headerCourses, warnings);
   if (req.courseHint && hinted.source.indexOf('the note') === 0) cr = hinted;          // the note names the course: that wins
-  var otherCourse = (cr.course === focus.primary) ? focus.other : focus.primary;
+  var isChange = /course\s*change/i.test(String(ticket.reason || ''));
+  var laterCourses = (isChange ? [ticket.nextCourse, ticket.future2, ticket.future3] : [ticket.course, ticket.nextCourse, ticket.future2, ticket.future3])
+    .filter(function(c, i, all) { return c && c !== cr.course && all.indexOf(c) === i; });
+  var otherCourse = laterCourses[0] || '';
+  // no time in the note: look around the learner's current class time on the ticket
+  if (!slots.length && ticket.classDay && _ctTime24(ticket.classTime)) {
+    var own = _triOccurrence(ticket.classDay, _ctTime24(ticket.classTime), 'Europe/Paris');
+    if (own) { own.label = own.label || (ticket.classDay + ' ' + _ctTime24(ticket.classTime) + ' CET'); slots = [own]; warnings.push('No time in the note, so the current class time on the ticket was used.'); }
+  }
   _progBegin('Finding teachers ready for ' + (cr.course || 'the course'));
   var ready = cr.course ? _triReadyTeachers(cr.course, ticket.oldTeacher) : [];
   _progEnd('Finding teachers ready for ' + (cr.course || 'the course'), ready.length > 0, ready.length + ' ready (71%+ upskilled) · ' + cr.source);
@@ -421,7 +514,8 @@ function _triSuggestCore(jlid) {
   // 4. Who is free — the Teacher Intelligence search first (same engine as that page); the built-in calendar check is the backup
   var need = Math.max(1, parseInt(req.classesPerWeek, 10) || 1);
   var engineOk = false;
-  if (slots.length) engineOk = _triFromEngine(result, slots, cr.course, otherCourse, need, warnings);
+  if (slots.length) engineOk = _triFromEngine(result, slots, cr.course, laterCourses, need, warnings);
+  if (engineOk) _triCloseSlots(result, slots, cr.course, laterCourses, warnings, started);
   if (!engineOk && slots.length && ready.length) {
     var audit = {}; try { audit = _buildAuditScoreMap(); } catch (e) {}
     ready.forEach(function(r) { var a = audit[r.norm]; r.audit = a && a.avgScore != null ? a.avgScore : null; r.redFlags = a ? a.redFlags : 0; });

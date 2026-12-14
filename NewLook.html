@@ -1,0 +1,794 @@
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* One theme for every screen: grey page, white rounded panels, one dark main button, yellow mark. */
+  body.newlook, body.newlook input, body.newlook select, body.newlook textarea, body.newlook button { font-family: Inter, system-ui, sans-serif; }
+  body.newlook {
+    --primary: #17171c; --primary-light: #4d4d57; --primary-dark: #000000; --primary-50: #f1f1f4;
+    --secondary: #f6f6f8; --light: #ffffff; --gray: #ececef; --dark: #17171c; --text: #2b2b33; --text-light: #63636e; --accent: #17171c;
+    --shadow-xs: none; --shadow-sm: none; --shadow-md: none; --shadow-lg: 0 8px 24px rgba(23,23,28,0.08);
+    background: #f6f6f8; color: #17171c;
+  }
+  body.newlook .main-content { background: #f6f6f8 !important; }
+  body.newlook .theme-switch, body.newlook .theme-toggle, body.newlook #themeToggle, body.newlook label:has(> #themeToggle) { display: none !important; }
+
+  /* phone menu (the wide screen uses the slim menu) */
+  body.newlook .sidebar { background: #fff; box-shadow: none; border-right: 1px solid #ececef; }
+  body.newlook .sidebar .menu-item { animation: none; padding: 0.45rem 0.75rem; border-radius: 8px; margin-bottom: 0; color: #63636e; }
+  body.newlook .sidebar .menu-item > i, body.newlook .sidebar-header h2 > i { display: none; }
+  body.newlook .sidebar .menu-item.active { background: #f1f1f4; color: #17171c; }
+
+  /* page heading */
+  body.newlook .page-content .header { background: transparent; border: 0; box-shadow: none; padding: 0; margin-bottom: 18px; }
+  body.newlook .page-title, body.newlook .page-title span { font-size: 1.65rem; font-weight: 700; letter-spacing: -0.02em; color: #17171c; background: none; -webkit-text-fill-color: #17171c; }
+  body.newlook .page-title > i, body.newlook .form-section-title .sec-icon, body.newlook .chart-title > i { display: none; }
+  body.newlook .page-subtitle { color: #63636e; font-size: 0.88rem; }
+  body.newlook .form-title, body.newlook .form-section-title, body.newlook .chart-title, body.newlook .dashboard-section-title { font-weight: 600; letter-spacing: 0; color: #17171c; }
+
+  /* panels */
+  body.newlook .form-container, body.newlook .audit-log-container, body.newlook .settings-form-container, body.newlook .dashboard-section,
+  body.newlook .report-section, body.newlook .chart-container, body.newlook .table-container, body.newlook .card, body.newlook .action-card,
+  body.newlook .comm-launcher-card, body.newlook .health-card, body.newlook .learner-profile-card, body.newlook .mig-summary {
+    background: #fff; border: 1px solid #ececef; border-radius: 18px; box-shadow: none; }
+  body.newlook .form-section { background: #fff; border: 1px solid #ececef; border-radius: 16px; box-shadow: none; }
+  body.newlook .form-container .form-container, body.newlook .form-container .chart-container { border-radius: 14px; }
+  body.newlook .action-card:hover, body.newlook .comm-launcher-card:hover { border-color: #17171c; box-shadow: none; transform: none; }
+
+  /* figures */
+  body.newlook .kpi-card, body.newlook .kpi-card-v2, body.newlook .main-metric-card {
+    background: #fff !important; border: 1px solid #ececef !important; border-radius: 16px !important; box-shadow: none !important; transform: none !important; }
+  body.newlook .kpi-card::before, body.newlook .kpi-card-v2::before, body.newlook .main-metric-card::before { display: none; }
+  body.newlook .kpi-value { color: #17171c; font-weight: 700; letter-spacing: -0.02em; }
+  body.newlook .kpi-value[style*="color"]:not([style*="#ef4444"]):not([style*="#dc2626"]) { color: #17171c !important; }
+  body.newlook .kpi-label, body.newlook .kpi-title, body.newlook .kpi-sub { color: #63636e; text-transform: none; letter-spacing: 0; }
+  body.newlook .kpi-badge { background: #fff6cc !important; color: #5c4b00 !important; }
+
+  /* buttons */
+  body.newlook .btn { border-radius: 10px; box-shadow: none; font-weight: 600; transform: none; }
+  body.newlook .btn:hover { transform: none; box-shadow: none; }
+  body.newlook .btn-primary, body.newlook .mig-btn.mig-pri, body.newlook .btn[style*="linear-gradient"] { background: #17171c !important; border-color: #17171c !important; color: #fff !important; }
+  body.newlook .btn-outline, body.newlook .btn-secondary { background: #fff; border: 1px solid #dcdce2; color: #17171c; }
+  body.newlook .btn-outline:hover, body.newlook .btn-secondary:hover { background: #f1f1f4; color: #17171c; }
+  body.newlook .btn-shine { display: none; }
+
+  /* fields */
+  body.newlook .form-control { border-radius: 10px; box-shadow: none; border: 1px solid #dcdce2; background-color: #fff; }
+  body.newlook .form-control:focus { border-color: #17171c; box-shadow: 0 0 0 3px rgba(23,23,28,0.08); }
+  body.newlook input[type="checkbox"], body.newlook input[type="radio"] { accent-color: #17171c; }
+
+  /* tables */
+  body.newlook .main-content table thead th, body.newlook .main-content table thead tr { background: #fff !important; color: #63636e !important; font-weight: 500 !important; text-transform: none !important; letter-spacing: 0 !important; }
+  body.newlook .main-content table thead th { border-bottom: 1px solid #ececef !important; }
+  body.newlook .main-content table tbody td { border-bottom: 1px solid #f1f1f4; }
+  body.newlook .main-content table tbody tr:hover td { background-color: #fafafb; }
+
+  /* tabs become one grey track with a white active pill */
+  body.newlook .page-tabs, body.newlook .tabs, body.newlook .settings-tabs, body.newlook .tpw-tabs, body.newlook #kitTrackingPage div:has(> #ktTabJL) {
+    background: #ececf0 !important; border: 0 !important; border-radius: 14px !important; padding: 4px !important; gap: 4px !important; flex-wrap: wrap; width: fit-content; max-width: 100%; }
+  body.newlook .tab-button, body.newlook .tpw-tab { border: 0 !important; border-radius: 10px !important; background: transparent; color: #45454e; }
+  body.newlook .tab-button.active, body.newlook .tpw-tab.on { background: #fff !important; color: #17171c !important; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  body.newlook #kitTrackingPage div:has(> #ktTabJL) > button i { display: none; }
+  body.newlook .formc-rail a.current { color: #17171c; background: #fff; border-left-color: #17171c; border-radius: 8px; }
+
+  /* kit rows: quiet buttons, colour only for status */
+  body.newlook #kitTrackingPage table td button, body.newlook #kitTrackingPage table td a.btn { background: #fff !important; border: 1px solid #dcdce2 !important; color: #2b2b33 !important; border-radius: 8px !important; box-shadow: none !important; }
+  body.newlook #kitTrackingPage table td button i { color: inherit !important; }
+  body.newlook #kitTrackingPage table td button:hover { border-color: #17171c !important; }
+
+  /* dashboard */
+  body.newlook #impactScoreCard { background: #17171c !important; border-radius: 18px !important; }
+  body.newlook #impactScoreCard > div[style*="position:absolute"] { display: none; }
+  body.newlook .kpi-grid-v2 { gap: 14px; }
+
+  /* small things */
+  body.newlook .sidebar .menu-item .badge:not([style*="background"]) { background: #f1f1f4; color: #4d4d57; }
+  body.newlook .user-avatar { background: #17171c; }
+  body.newlook .comm-launcher-card .comm-launcher-icon { background: #f1f1f4; color: #17171c; }
+  body.newlook .modal-content { border-radius: 18px; border: 0; }
+  body.newlook .modal-header { background: #fff !important; color: #17171c !important; border-bottom: 1px solid #ececef; }
+  body.newlook .modal-header h2, body.newlook .modal-header h3, body.newlook .modal-header .modal-title { color: #17171c !important; }
+
+  /* migration */
+  body.newlook #rtmTiles { display: none !important; }
+  body.newlook #rtmCard table, body.newlook #triCard table { font-size: 0.9rem !important; }
+  body.newlook #migrationTab .form-title { display: none; }
+
+  /* sign in and signed out: one quiet card in the middle */
+  body.newlook #loginPage .login-bg-gradient, body.newlook #loginPage .login-anim-canvas, body.newlook #loginPage .login-particles,
+  body.newlook #loginPage .login-left, body.newlook #loginPage .login-status-bar, body.newlook #loggedOutView .logout-card { display: none !important; }
+  body.newlook #loginPage { background: #f6f6f8 !important; }
+  body.newlook #loginPage .login-view:not(.hidden) { display: flex; flex-direction: row; justify-content: center; align-items: center; min-height: 100vh; width: 100%; background: transparent !important; box-shadow: none; border: 0; }
+  body.newlook #loginPage .login-right { flex: 0 1 440px; width: 100%; max-width: 440px; min-height: 0 !important; height: auto !important; align-self: center; justify-content: center; margin: 16px; padding: 40px 36px 24px; background: #fff !important; border: 1px solid #ececef; border-radius: 20px; box-shadow: none; display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+  body.newlook #loginPage .login-right::before, body.newlook #loginPage .login-right::after { display: none; }
+  body.newlook #loginPage .login-right-content { width: 100%; max-width: none; padding: 0; background: transparent !important; box-shadow: none; border: 0; text-align: center; }
+  body.newlook #loginPage .login-right-content::before { content: ""; display: block; width: 84px; height: 84px; margin: 0 auto 20px; background: url("https://cdn.jsdelivr.net/gh/legitshocky/Jet-learn-Images@main/Logo.png") center / contain no-repeat; }
+  body.newlook #loginPage .login-form-title { text-align: center; color: #17171c !important; -webkit-text-fill-color: #17171c; background: none; font-size: 1.5rem; margin: 0 0 6px; }
+  body.newlook #loginPage .login-form-subtitle { text-align: center; }
+  body.newlook #loginPage .login-form-subtitle, body.newlook #loginPage .login-assist-note, body.newlook #loginPage .login-assist-note a, body.newlook #loginPage .login-version, body.newlook #loginPage .auth-secondary-link { color: #63636e !important; }
+  body.newlook #loginPage label { color: #2b2b33 !important; text-align: left; }
+  body.newlook #loginPage input { background: #fff !important; color: #17171c !important; border: 1px solid #cfcfd6 !important; border-radius: 10px; }
+  body.newlook #loginPage .login-btn { width: 100%; justify-content: center; min-height: 48px; margin-top: 20px; border-radius: 12px; background: #17171c !important; color: #fff !important; }
+  body.newlook #loginPage .google-signin-card { background: transparent !important; border: 0; box-shadow: none; padding: 0; margin-top: 24px; }
+  body.newlook #loginPage .google-signin-card::before, body.newlook #loginPage .google-signin-card::after { display: none; }
+  body.newlook #loginPage .google-signin-btn { width: 100%; justify-content: center; min-height: 48px; background: #fff !important; color: #17171c !important; border: 1px solid #cfcfd6; border-radius: 12px; box-shadow: none; }
+  body.newlook #loginPage .google-signin-btn:hover { background: #f6f6f8 !important; transform: none; }
+  body.newlook #loginPage .signin-divider p, body.newlook #loginPage .trust-item, body.newlook #loginPage .trust-item i, body.newlook #loginPage .trust-item span { color: #63636e !important; }
+  body.newlook #loginPage .signin-divider span { background: #ececef; }
+  body.newlook #loginPage .trust-item { background: transparent; border: 0; }
+  body.newlook #loginPage .login-version { position: static; text-align: center; font-size: 0.75rem; }
+
+  /* layout fixes */
+  body.newlook #dashboardPage { overflow-x: hidden; }
+  body.newlook .main-content { min-width: 0; }
+  body.newlook #dashboardPage .kpi-grid-v2 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  body.newlook #dashboardPage > div { margin-bottom: 16px; }
+  body.newlook .tab-button::after, body.newlook .tab-button.active::after { display: none !important; }
+  body.newlook .tab-button.active { box-shadow: 0 1px 3px rgba(0,0,0,0.1) !important; }
+  body.newlook #loginPage .login-btn { box-shadow: none !important; }
+  body.newlook #operationsPage button > i { display: none; }
+  body.newlook .main-content div[style*="linear-gradient"][style*="#f59e0b"][style*="width:56px"] { display: none !important; }
+
+  /* kits: list and detail */
+  .kq { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .kq-list { max-height: 75vh; overflow-y: auto; padding-right: 4px; }
+  .kq-detail { min-width: 0; }
+  .kq-pill { font-size: 0.72rem; font-weight: 600; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+  .kq-red { color: #a3261f; }
+  .kq-more { width: 100%; justify-content: center; }
+  .kq-hero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 18px 24px 6px; }
+  .kq-hero > div { background: #f4f4f6; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .kq-hero > div:last-child { background: #fff6cc; }
+  .kq-hero small, .kq-facts small { color: #63636e; font-size: 0.78rem; }
+  .kq-hero b { font-size: 1.15rem; }
+  .kq-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; padding: 16px 24px; font-size: 0.9rem; }
+  .kq-more-info { display: flex; flex-wrap: wrap; gap: 12px 32px; padding: 4px 24px 18px; font-size: 0.84rem; color: #45454e; }
+  .kq-more-info b { color: #63636e; font-weight: 500; }
+  body.newlook .kq-actions { gap: 6px; }
+  body.newlook .kq-actions button, body.newlook .kq-actions a { min-height: 38px; display: inline-flex !important; align-items: center; gap: 6px; margin: 0 !important; padding: 0 14px !important; font-size: 0.82rem !important; font-weight: 600; background: #fff !important; color: #17171c !important; border: 1px solid #d6d6dd !important; border-radius: 10px !important; text-decoration: none; cursor: pointer; }
+  body.newlook .kq-actions > button:first-child[style*="font-weight:600"] { background: #17171c !important; color: #fff !important; border-color: #17171c !important; }
+  /* while fresh data is on its way, do not let an old button be pressed twice */
+  #kitTrackingPage.kq-updating .kq-actions { opacity: 0.45; pointer-events: none; }
+  #kitTrackingPage.kq-updating .page-subtitle::after { content: " · Updating…"; font-weight: 600; }
+  /* figures as one slim row */
+  body.newlook #kitTrackingPage .kpi-grid-v2:not([style*="display: none"]):not([style*="display:none"]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px !important; }
+  body.newlook #kitTrackingPage .kpi-card-v2 { padding: 10px 14px !important; margin: 0; min-height: 0; border-radius: 12px !important; }
+  body.newlook #kitTrackingPage .kpi-card-v2 .kpi-label { font-size: 0.76rem; }
+  body.newlook #kitTrackingPage .kpi-card-v2 .kpi-value { font-size: 1.35rem; line-height: 1.3; }
+  body.newlook #kitTrackingPage .kpi-card-v2 .kpi-sub { display: none; }
+  body.newlook #ktEscalatedBanner { padding: 10px 14px !important; margin-bottom: 12px !important; }
+  body.newlook #ktEscalatedList { display: none !important; }
+  @media (max-width: 900px) { .kq { grid-template-columns: minmax(0, 1fr); } .kq-detail { position: static; } .kq-list { max-height: 45vh; } }
+
+  /* tables shown as list + detail */
+  body.newlook .jl-src { display: none !important; }
+  .jl-split { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
+  .jl-list { flex: 1 1 260px; max-width: 360px; max-height: 72vh; overflow-y: auto; padding-right: 4px; }
+  .jl-split .mq-detail { flex: 3 1 420px; min-width: 0; }
+  .jl-split.empty .mq-detail { display: none; }
+  .jl-split.empty .jl-list { max-width: none; }
+  .jl-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 18px; padding: 20px 24px; font-size: 0.9rem; }
+  .jl-fields small { display: block; color: #63636e; font-size: 0.76rem; margin-bottom: 4px; }
+  .jl-fields > div { min-width: 0; overflow-wrap: anywhere; }
+  body.newlook .jl-split .mq-actions button, body.newlook .jl-split .mq-actions a { min-height: 38px; display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 14px !important; font-size: 0.82rem !important; font-weight: 600; background: #fff !important; color: #17171c !important; border: 1px solid #d6d6dd !important; border-radius: 10px !important; text-decoration: none; cursor: pointer; }
+  body.newlook .jl-split .mq-actions button:disabled { opacity: 0.45; }
+
+  /* settings: sections down the side */
+  @media (min-width: 1000px) {
+    body.newlook #settingsPage > .page-tabs { float: left; flex-direction: column; flex-wrap: nowrap; width: 200px; align-items: stretch; }
+    body.newlook #settingsPage > .page-tabs .tab-button { text-align: left; justify-content: flex-start; }
+    body.newlook #settingsPage > .tab-content { margin-left: 218px; }
+    body.newlook #settingsPage .settings-form-container { max-width: 760px; margin-left: 0; }
+  }
+
+
+  /* teacher pages */
+  body.newlook .tpw-card, body.newlook .tpw-kpi, body.newlook .tph-card, body.newlook .persona-card, body.newlook #personaPage .card, body.newlook #loadPage .card {
+    background: #fff; border: 1px solid #ececef; border-radius: 16px; box-shadow: none; }
+
+  .jl-stat { background: #fff; border: 1px solid #ececef; border-radius: 14px; padding: 8px 18px; text-align: center; }
+  .jl-stat b { display: block; font-size: 1.4rem; } .jl-stat span { font-size: 0.76rem; color: #63636e; }
+
+  /* forms: one title, sections and the summary float on the grey page */
+  body.newlook #communicationPage:has(#commPanelsWrapper .tab-content.active) > .header:has(+ *) { margin-bottom: 4px; }
+  body.newlook #communicationPage .form-container-wide { background: transparent; border: 0; padding: 0; max-width: 1400px; }
+  body.newlook #communicationPage .form-container-wide > .form-title { display: none; }
+  body.newlook #communicationPage .formc-main .form-section { background: #fff; }
+  body.newlook #communicationPage .formc-rail { background: #fff; border: 1px solid #ececef; border-radius: 16px; padding: 8px; }
+
+  /* a form with its own "before you send" panel */
+  .jl-guided { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; max-width: 1200px; margin: 0 auto; }
+  .jl-guide { position: sticky; top: 8px; background: #fff; border: 1px solid #ececef; border-radius: 18px; padding: 18px; font-size: 0.86rem; }
+  .jl-guide h3 { margin: 0 0 4px; font-size: 1rem; }
+  .jl-guide ul { list-style: none; margin: 12px 0; padding: 0; max-height: 38vh; overflow-y: auto; }
+  .jl-guide li { padding: 7px 0; border-bottom: 1px solid #f1f1f4; cursor: pointer; }
+  .jl-guide li::before { content: "! "; color: #855000; font-weight: 700; }
+  .jl-guide .ok { color: #14603a; font-weight: 600; margin: 12px 0; }
+  .jl-guide .mq-btn { width: 100%; justify-content: center; }
+  body.newlook #invoicesPage .form-container { max-width: none !important; margin: 0; }
+
+  /* steps down the side (long pages) */
+  .jl-steps { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .jl-steps > nav { position: sticky; top: 8px; background: #fff; border: 1px solid #ececef; border-radius: 16px; padding: 8px; }
+  .jl-steps > nav button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 0.86rem; color: #45454e; }
+  .jl-steps > nav button:hover { background: #f1f1f4; color: #17171c; }
+
+  /* dashboard order: figures, what is stuck, charts, activity, your score */
+  body.newlook #impactRow { grid-template-columns: minmax(0, 1fr) !important; margin: 16px 0 !important; }
+  body.newlook #dashboardPage > #impactScoreCard { margin-top: 16px; }
+
+  /* teacher pages */
+  body.newlook #tpHomePage > div:not(.header) { max-width: 1200px; }
+  body.newlook #tpwList { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+  body.newlook #tpwList > * { margin: 0; background: #fff; border: 1px solid #ececef; border-radius: 16px; }
+
+  /* operations: sections down the side, batch: file on the left, rules on the right */
+  @media (min-width: 1000px) {
+    body.newlook #operationsPage .jl-sidetabs { float: left; flex-direction: column; flex-wrap: nowrap; width: 200px !important; align-items: stretch; }
+    body.newlook #operationsPage .jl-sidetabs ~ * { margin-left: 218px; }
+  }
+  body.newlook #batchPage .form-container, body.newlook #historyPage > div:not(.header), body.newlook #courseDetailPanel { border-radius: 18px; }
+  body.newlook #coursesTableContainer > * > * { border-radius: 16px; box-shadow: none; }
+  body.newlook #cpCardsGrid > * { border-radius: 16px; box-shadow: none; }
+  @media (max-width: 1000px) { .jl-guided, .jl-steps { grid-template-columns: minmax(0, 1fr); } .jl-guide, .jl-steps > nav { position: static; } }
+
+  /* an open form needs only its own title */
+  body.newlook #communicationPage:has(#commPanelsWrapper.open) > .header { display: none !important; }
+  @media (min-width: 1000px) {
+    body.newlook #batchPage > .form-container { max-width: 1200px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+    body.newlook #batchPage > .form-container > .form-title { grid-column: 1 / -1; }
+    body.newlook #batchPage > .form-container > #uploadArea { grid-column: 1; grid-row: 2; margin: 0 0 12px; }
+    body.newlook #batchPage > .form-container > #processBatchBtn { grid-column: 1; grid-row: 3; }
+    body.newlook #batchPage > .form-container > p { grid-column: 2; grid-row: 2 / 4; background: #f6f6f8; border-radius: 14px; padding: 16px; margin: 0 !important; }
+  }
+
+  /* slim menu on wide screens; narrow screens keep the old one */
+  #slimMenu, #slimFly { display: none; }
+  @media (min-width: 901px) {
+    body.newlook .app-container { grid-template-columns: 84px 1fr; }
+    body.newlook .app-container > .sidebar { display: none; }
+    body.newlook #slimMenu { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; background: #17171c; overflow-y: auto; }
+    #slimMenu .sm-logo { width: 52px; height: 52px; margin-bottom: 12px; flex: none; display: block; }
+    #slimMenu button { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border: 0; border-radius: 10px; background: transparent; color: #c9c9d1; font-size: 0.7rem; cursor: pointer; }
+    #slimMenu button i { font-size: 1rem; }
+    #slimMenu button.sm-out { margin-top: auto; flex: none; border-top: 1px solid #2e2e37; border-radius: 0 0 10px 10px; }
+    #slimMenu button:hover, #slimMenu button.on { background: #2e2e37; color: #fff; }
+    #slimMenu button.dot::after { content: ""; position: absolute; top: 6px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: #ffd21f; }
+    body.newlook #slimFly.open { display: block; position: fixed; left: 90px; z-index: 100000; min-width: 220px; max-height: 80vh; overflow-y: auto; padding: 6px; background: #fff; border: 1px solid #ececef; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.16); }
+    #slimFly button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #17171c; font-size: 0.86rem; text-align: left; cursor: pointer; }
+    #slimFly button:hover { background: #f1f1f4; }
+    #slimFly small { color: #855000; font-weight: 600; }
+  }
+
+  body.newlook #communicationPage:has(#migrationTab.active) .header { display: none !important; }
+
+  /* command bar */
+  #cmdBar { display: none; justify-content: center; padding: 0 0 14px; margin-bottom: 14px; border-bottom: 1px solid #ececef; }
+  body.newlook #cmdBar { display: flex; }
+  #cmdBar button { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 520px; min-height: 40px; padding: 0 14px; border: 1px solid #dcdce2; border-radius: 10px; background: #fff; color: #63636e; font-size: 0.86rem; cursor: pointer; }
+  #cmdOverlay { position: fixed; inset: 0; z-index: 100001; background: rgba(23,23,28,0.35); display: flex; justify-content: center; align-items: flex-start; padding: 90px 16px; }
+  #cmdOverlay .cmd-box { width: 100%; max-width: 600px; background: #fff; color: #17171c; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.2); }
+  #cmdOverlay input { width: 100%; box-sizing: border-box; min-height: 56px; padding: 0 20px; border: 0; border-bottom: 1px solid #ececef; font-size: 1rem; outline: none; color: #17171c; background: #fff; }
+  #cmdOverlay .cmd-list { max-height: 50vh; overflow-y: auto; padding: 6px 0; }
+  #cmdOverlay .cmd-item { display: flex; justify-content: space-between; gap: 12px; padding: 11px 20px; cursor: pointer; font-size: 0.88rem; }
+  #cmdOverlay .cmd-item small { color: #63636e; }
+  #cmdOverlay .cmd-item.on { background: #f1f1f4; }
+  /* ── one frame for every form: steps | form | side panel, all the same widths ── */
+  body.newlook #communicationPage .form-container-wide { max-width: 1320px !important; margin: 0 auto !important; background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+  body.newlook #communicationPage form { background: transparent; border: 0; padding: 0; box-shadow: none; }
+  body.newlook .formc-shell { gap: 16px !important; }
+  body.newlook .formc-main { gap: 16px; min-width: 0; }
+  body.newlook .formc-main .form-section { margin: 0; padding: 22px 24px; }
+  body.newlook .formc-rail { top: 12px; align-self: start; }
+  body.newlook .formc-rail a { border-radius: 8px; white-space: nowrap; }
+  @media (min-width: 1251px) {
+    body.newlook #migrationForm .formc-shell, body.newlook #onboardingForm .formc-shell, body.newlook #onboardingParentEmailForm .formc-shell { grid-template-columns: 190px minmax(0, 1fr) 320px; }
+  }
+  @media (min-width: 1001px) {
+    body.newlook #minecraftEmailForm .formc-shell, body.newlook #robloxEmailForm .formc-shell { grid-template-columns: 190px minmax(0, 1fr); }
+    body.newlook .jl-guided { grid-template-columns: minmax(0, 1fr) 320px; max-width: 1320px; }
+  }
+
+  /* one action bar, always in reach at the bottom of the form */
+  body.newlook #communicationPage .form-actions, body.newlook .jl-guided .form-actions { position: sticky; bottom: 0; z-index: 20; flex-wrap: wrap; align-items: center; gap: 10px !important; margin: 16px 0 0; padding: 12px 16px; background: #fff; border: 1px solid #ececef; border-radius: 14px; box-shadow: 0 -6px 18px rgba(23,23,28,0.05); }
+  body.newlook #communicationPage .form-actions .btn, body.newlook .jl-guided .form-actions .btn { height: 42px; min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0 18px; white-space: nowrap; }
+  body.newlook #communicationPage .form-actions > label, body.newlook .jl-guided .form-actions > label { margin: 0 4px; }
+  body.newlook #reviewWhatsappBtn { color: #17171c !important; border-color: #dcdce2 !important; }
+
+  /* side panel: checklist, then evenly sized tool buttons */
+  body.newlook .mig-summary, body.newlook .jl-guide { top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow-y: auto; border: 1px solid #ececef; border-radius: 16px; padding: 18px; box-sizing: border-box; }
+  body.newlook .mig-summary ul { padding: 0; margin: 0; list-style: none; }
+  body.newlook .mig-sum-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  body.newlook .mig-sum-btns .mig-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin: 0; padding: 6px 8px; line-height: 1.25; text-align: center; border-radius: 10px; }
+  body.newlook .mig-sum-btns .mig-btn > i { flex: none; margin: 0; }
+  body.newlook .mig-sum-btns .mig-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* Send and Review live in the bottom bar only */
+  body.newlook .mig-sum-btns .mig-pri, body.newlook .mig-sum-btns [onclick^="migReviewWa"], body.newlook .mig-sum-btns [onclick^="getAndRenderEmailPreview"] { display: none; }
+  body.newlook .mig-sum-btns [onclick^="onbOpenDeal"], body.newlook .mig-sum-btns [onclick^="openOnboardingDeal"] { grid-column: 1 / -1; }
+  body.newlook .jl-guide li { display: flex; gap: 9px; align-items: center; }
+  body.newlook .jl-guide li::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #fef3c7; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; }
+
+  /* class day and time rows: everything the same height */
+  body.newlook .class-session-group .form-control { height: 44px; }
+  body.newlook .class-session-group .btn-danger, body.newlook .class-session-group .remove-session-btn { width: 44px; height: 44px; min-width: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #fff !important; color: #a3261f !important; border: 1px solid #dcdce2 !important; border-radius: 10px; }
+
+  /* option boxes stay neutral */
+  body.newlook #communicationPage .formc-main div[style*="border:1px solid var(--primary)"], body.newlook #communicationPage .formc-main div[style*="border: 1px solid var(--primary)"] { border-color: #ececef !important; background: #f9f9fb !important; }
+
+  /* Minecraft / Roblox switch: a small segmented control, same as other tabs */
+  body.newlook #installationTab div:has(> #installPickerMc) { width: fit-content; margin: 0 auto 16px !important; background: #ececf0 !important; border: 0 !important; padding: 4px !important; gap: 4px !important; }
+  body.newlook #installPickerMc, body.newlook #installPickerRbx { flex: none !important; min-width: 160px; height: 38px; box-shadow: none !important; }
+  body.newlook #installPickerMc[style*="color: rgb(255, 255, 255)"], body.newlook #installPickerMc[style*="color:#fff"], body.newlook #installPickerRbx[style*="color: rgb(255, 255, 255)"] { background: #fff !important; color: #17171c !important; box-shadow: 0 1px 3px rgba(0,0,0,0.1) !important; }
+  body.newlook #installationTab .form-title { max-width: 1320px; margin: 0 0 12px; font-size: 1.15rem; }
+  /* page edges, headings and small controls line up everywhere */
+  body.newlook #personaPage.page-content, body.newlook #coursePlannerPage.page-content { padding: 2rem; }
+  body.newlook #personaPage .form-container, body.newlook #personaPage .card { border-top-width: 1px !important; border-top-color: #ececef !important; }
+  body.newlook #bookClassesPage > .header { flex-direction: column !important; align-items: flex-start !important; gap: 4px; }
+  body.newlook .pagination-controls { display: flex; align-items: center; gap: 6px; }
+  body.newlook .pagination-controls button { min-width: 36px; height: 36px; padding: 0 10px; background: #fff; border: 1px solid #dcdce2; border-radius: 10px; cursor: pointer; }
+  body.newlook .pagination-controls button:disabled { opacity: 0.45; cursor: default; }
+  body.newlook #invoicesPage .btn { white-space: nowrap; flex-shrink: 0; }
+  body.newlook #invoicesPage div[style*="border"][style*="var(--primary)"] { border-color: #ececef !important; background: #f9f9fb !important; }
+  body.newlook #tpHomePage a { color: #17171c; font-weight: 600; }
+  /* sign in and signed out: a side panel beside the form, one card */
+  body.newlook #loginPage .login-left.jl-side { display: none !important; }
+  @media (min-width: 801px) {
+    body.newlook #loginPage #loginView .login-left.jl-side, body.newlook #loginPage #loggedOutView .login-left.jl-side { display: flex !important; }
+    body.newlook #loginPage .jl-side { flex: 0 0 380px; width: 380px; height: 600px; min-height: 0; box-sizing: border-box; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 40px; margin: 0; border-radius: 24px 0 0 24px; text-align: left; }
+    body.newlook #loginPage .jl-side::before, body.newlook #loginPage .jl-side::after { display: none; }
+    body.newlook #loginPage .jl-side img { width: 96px; height: 96px; }
+    body.newlook #loginPage .jl-side h2 { margin: 0 0 8px; font-size: 1.6rem; }
+    body.newlook #loginPage .jl-side p { margin: 0 0 20px; font-size: 0.92rem; line-height: 1.5; }
+    body.newlook #loginPage .jl-side ul { list-style: none; margin: 0; padding: 0; font-size: 0.86rem; }
+    body.newlook #loginPage .jl-side li { padding: 11px 0; border-top: 1px solid; }
+    body.newlook #loginPage #loginView .jl-side { background: #f6d00b !important; }
+    body.newlook #loginPage #loginView .jl-side * { color: #17171c !important; border-color: rgba(23,23,28,0.18); }
+    body.newlook #loginPage #loggedOutView .jl-side { background: #26262e !important; }
+    body.newlook #loginPage #loggedOutView .jl-side * { color: #f1f1f4 !important; border-color: rgba(255,255,255,0.14); }
+    body.newlook #loginPage #loginView .login-right, body.newlook #loginPage #loggedOutView .login-right { flex: 0 0 440px; height: 600px !important; margin: 0; border-radius: 0 24px 24px 0; border: 0; }
+    body.newlook #loginPage #loginView .login-right-content::before, body.newlook #loginPage #loggedOutView .login-right-content::before { display: none; }
+  }
+  /* signed out sits on a dark page */
+  body.newlook #loginPage:has(#loggedOutView:not(.hidden)) { background: #17171c !important; }
+  /* side panel pictures */
+  body.newlook #loginPage .jl-art { width: 100%; height: auto; display: block; }
+  body.newlook #loginPage .jl-art * { border-color: transparent; }
+  body.newlook #loginPage #loginView .jl-side .jl-art [fill="#fff"] { color: #fff !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    .jl-plane { animation: jlFly 4s ease-in-out infinite; }
+    .jl-float { animation: jlFly 6s ease-in-out infinite; }
+    .jl-trail { animation: jlTrail 1.6s linear infinite; }
+    .jl-stars circle { animation: jlBlink 3s ease-in-out infinite; }
+    .jl-stars circle:nth-child(even) { animation-delay: 1.4s; }
+  }
+  @keyframes jlFly { 50% { transform: translate(4px, -7px); } }
+  @keyframes jlTrail { to { stroke-dashoffset: -24; } }
+  @keyframes jlBlink { 50% { opacity: 0.25; } }
+</style>
+<script>
+(function() {
+  var items = [], shown = [], at = 0;
+
+  function appOpen() { var a = document.getElementById('appContainer'); return !!a && a.style.display !== 'none'; }
+
+  // Pages come from the left menu, so nobody sees a page their role hides
+  function pageItems() {
+    return Array.prototype.slice.call(document.querySelectorAll('.sidebar .menu-item')).filter(function(m) {
+      return getComputedStyle(m).display !== 'none';
+    }).map(function(m) {
+      var label = (m.querySelector('span') || m).textContent.trim();
+      return { label: label, hint: 'Page', run: function() { m.click(); } };
+    });
+  }
+
+  // The tabs inside those pages, so "gift card" or "task queue" can be found too
+  function tabItems() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.sidebar .menu-item'), function(m) {
+      if (getComputedStyle(m).display === 'none') return;
+      var page = document.getElementById(m.getAttribute('data-page') + 'Page');
+      if (!page) return;
+      var pageName = (m.querySelector('span') || m).textContent.trim();
+      Array.prototype.forEach.call(page.querySelectorAll('.tab-button, button[onclick]'), function(b) {
+        if (!b.classList.contains('tab-button') && !/^\s*\w*switch\w*tab\(/i.test(b.getAttribute('onclick') || '')) return;
+        if (b.style.display === 'none') return;   // hidden for this role
+        var copy = b.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll('.badge, [id*="Badge"], [id*="Count"]'), function(x) { x.remove(); });
+        var label = copy.textContent.replace(/\s+/g, ' ').trim();
+        if (!label) return;
+        out.push({ label: label, hint: 'Tab in ' + pageName, run: function() { m.click(); setTimeout(function() { b.click(); }, 300); } });
+      });
+    });
+    return out;
+  }
+
+  function openMigration(jlid) {
+    var menu = document.querySelector('.sidebar .menu-item[data-page="communication"]');
+    if (menu) menu.click();
+    var tab = document.querySelector('#communicationPage .tab-button[data-tab="migration"]');
+    if (tab) tab.click();
+    if (typeof rtmOpen === 'function') rtmOpen(jlid);
+  }
+
+  function close() { var o = document.getElementById('cmdOverlay'); if (o) o.remove(); }
+
+  function draw() {
+    var o = document.getElementById('cmdOverlay');
+    if (!o) return;
+    var typed = o.querySelector('input').value.trim(), q = typed.toLowerCase();
+    shown = items.filter(function(i) { return (i.label + ' ' + i.hint).toLowerCase().indexOf(q) > -1; });
+    if (/^JL[A-Z0-9]{4,}$/i.test(typed) && typeof rtmOpen === 'function' && items.some(function(i) { return /communication/i.test(i.label); })) {
+      shown.unshift({ label: 'Open ' + typed.toUpperCase() + ' in Migration', hint: 'Learner', run: function() { openMigration(typed.toUpperCase()); } });
+    }
+    at = Math.max(0, Math.min(at, shown.length - 1));
+    var list = o.querySelector('.cmd-list');
+    list.textContent = '';
+    shown.forEach(function(i, n) {
+      var row = document.createElement('div');
+      row.className = 'cmd-item' + (n === at ? ' on' : '');
+      var a = document.createElement('span'), b = document.createElement('small');
+      a.textContent = i.label; b.textContent = i.hint;
+      row.appendChild(a); row.appendChild(b);
+      row.onclick = function() { close(); i.run(); };
+      list.appendChild(row);
+      if (n === at && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+    });
+    if (!shown.length) list.innerHTML = '<div class="cmd-item"><small>Nothing found. Type a page, tab or full JLID.<\/small><\/div>';
+  }
+
+  function open() {
+    if (!appOpen()) return;
+    close();
+    items = pageItems().concat(tabItems());
+    at = 0;
+    var o = document.createElement('div');
+    o.id = 'cmdOverlay';
+    o.innerHTML = '<div class="cmd-box" role="dialog" aria-label="Command bar"><input type="text" aria-label="Search" placeholder="Type a page, tab or JLID" autocomplete="off"><div class="cmd-list"><\/div><\/div>';
+    o.onclick = function(e) { if (e.target === o) close(); };
+    document.body.appendChild(o);
+    var input = o.querySelector('input');
+    input.oninput = function() { at = 0; draw(); };
+    input.onkeydown = function(e) {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowDown') { e.preventDefault(); at++; draw(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); at--; draw(); }
+      else if (e.key === 'Enter' && shown[at]) { e.preventDefault(); var i = shown[at]; close(); i.run(); }
+    };
+    draw();
+    input.focus();
+  }
+
+  document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k' && appOpen()) { e.preventDefault(); open(); }
+  });
+
+  // Slim menu: the same menu items, grouped. Clicking one clicks the real item, so roles and loading work as before.
+  var GROUPS = [
+    ['Home', 'fa-house', ['dashboard', 'tpHome']],
+    ['Migrate', 'fa-right-left', ['learnerMigration', 'coursePlanner', 'onboardingTracker', 'bookClasses']],
+    ['Comms', 'fa-paper-plane', ['communication', 'batch', 'emailActivities', 'invoices']],
+    ['Kits', 'fa-box-open', ['kitTracking']],
+    ['Operations', 'fa-bolt', ['operations']],
+    ['Teachers', 'fa-chalkboard-user', ['teachers', 'load', 'persona', 'tpWorkspace', 'courses']],
+    ['Reports', 'fa-chart-pie', ['history', 'auditCenter', 'audit', 'reports', 'health']],
+    ['More', 'fa-ellipsis', ['tasks', 'aiPm', 'settings', 'profile']]
+  ];
+  function menuItem(page) {
+    var m = document.querySelector('.sidebar .menu-item[data-page="' + page + '"]');
+    return m && m.style.display !== 'none' ? m : null;
+  }
+  function badgeOf(m) {
+    return Array.prototype.slice.call(m.querySelectorAll('.badge')).filter(function(b) { return b.style.display !== 'none' && /^\d+$/.test(b.textContent.trim()) && b.textContent.trim() !== '0'; })
+      .map(function(b) { return b.textContent.trim(); }).join(' · ');
+  }
+  function groupEntries(g) {
+    var pages = g[2].slice();
+    if (g[0] === 'More') document.querySelectorAll('.sidebar .menu-item').forEach(function(m) {
+      if (!GROUPS.some(function(x) { return x[2].indexOf(m.dataset.page) > -1; })) pages.push(m.dataset.page);
+    });
+    var list = pages.map(menuItem).filter(Boolean).map(function(m) {
+      return { label: (m.querySelector('span') || m).textContent.trim(), badge: badgeOf(m), run: function() { m.click(); } };
+    });
+    if (g[0] === 'Migrate' && menuItem('communication') && typeof rtmOpen === 'function') list.unshift({ label: 'Learner migration', badge: '', run: function() { openMigrationList(); } });
+    return list;
+  }
+  function openMigrationList() {
+    menuItem('communication').click();
+    var tab = document.querySelector('#communicationPage .tab-button[data-tab="migration"]');
+    if (tab) tab.click();
+    if (typeof migShowView === 'function') migShowView('list');
+  }
+  function closeFly() { var f = document.getElementById('slimFly'); if (f) f.classList.remove('open'); }
+  function buildSlim() {
+    var app = document.getElementById('appContainer'), side = app && app.querySelector('.sidebar');
+    if (!side || document.getElementById('slimMenu')) return;
+    var nav = document.createElement('nav'), fly = document.createElement('div');
+    nav.id = 'slimMenu'; nav.setAttribute('aria-label', 'Main');
+    fly.id = 'slimFly';
+    nav.innerHTML = '<img class="sm-logo" src="https://cdn.jsdelivr.net/gh/legitshocky/Jet-learn-Images@main/Logo.png" alt="JetLearn">';
+    GROUPS.forEach(function(g) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '<i class="fas ' + g[1] + '" aria-hidden="true"><\/i><span>' + g[0] + '<\/span>';
+      b.onclick = function(e) {
+        e.stopPropagation();
+        var list = groupEntries(g);
+        nav.querySelectorAll('button').forEach(function(x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        if (list.length === 1) { closeFly(); list[0].run(); return; }
+        fly.textContent = '';
+        list.forEach(function(i) {
+          var row = document.createElement('button'), a = document.createElement('span'), c = document.createElement('small');
+          row.type = 'button'; a.textContent = i.label; c.textContent = i.badge;
+          row.appendChild(a); row.appendChild(c);
+          row.onclick = function() { closeFly(); i.run(); };
+          fly.appendChild(row);
+        });
+        fly.style.top = Math.max(8, Math.min(b.getBoundingClientRect().top, window.innerHeight - 60 - list.length * 40)) + 'px';
+        fly.classList.add('open');
+      };
+      nav.appendChild(b);
+    });
+    // Log out stands alone at the bottom of the menu
+    var out = document.createElement('button');
+    out.type = 'button'; out.className = 'sm-out';
+    out.innerHTML = '<i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Log out</span>';
+    out.onclick = function() { var b = document.getElementById('logoutBtn'); if (b) b.click(); };
+    nav.appendChild(out);
+    app.insertBefore(nav, side);
+    document.body.appendChild(fly);
+    document.addEventListener('click', closeFly);
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeFly(); });
+    // hide groups with nothing in them for this role, mark groups with something waiting
+    setInterval(function() {
+      Array.prototype.slice.call(nav.querySelectorAll('button:not(.sm-out)')).forEach(function(b, i) {
+        var list = groupEntries(GROUPS[i]);
+        b.style.display = list.length ? '' : 'none';
+        b.classList.toggle('dot', list.some(function(x) { return x.badge; }));
+      });
+    }, 2000);
+  }
+
+  // Any listed table is shown as learner cards on the left and one record on the right.
+  // The real table stays in the page (hidden): every button here presses the real one, so nothing behaves differently.
+  // [tbody id, title column, columns under the title, status column]
+  var SPLITS = [
+    ['ktAskAddrTableBody', 1, [2, 6], 3], ['ktPWBTableBody', 1, [3, 6], 9], ['gcTableBody', 1, [3, 5], 7],
+    ['teachersTableBody', 0, [1], 3], ['tasksTableBody', 1, [2], 4], ['emailActivitiesTableBody', 1, [2, 0], 3],
+    ['emailQueueTbody', 2, [1, 0], 4], ['usersTableBody', 0, [1], 2], ['jetGuideTableBody', 0, [1], 3],
+    ['lopsObTableBody', 0, [2, 3], 4], ['lopsMigTableBody', 0, [1], 4], ['lopsPauseTableBody', 0, [2], 3],
+    ['auditCenterResultsBody', 1, [0, 2], 3], ['auditLogBody', 3, [1, 0], 6], ['mcRegistryBody', 0, [1], 2],
+    ['tpTeacherTableBody', 1, [3], 2], ['mcCommsBody', 0, [1, 2], 6]
+  ];
+  // tables that pages draw themselves each time
+  var AUTO = ['tpwTList', 'bcLogContainer'];
+  var ACT = 'button, a, input, select, textarea, [onclick]';
+  var clean = function(t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
+  var el = function(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+  // a copy of a cell that is safe to show: no ids, no handlers; each control remembers the real one
+  function mirror(cell) {
+    var copy = cell.cloneNode(true), real = cell.querySelectorAll(ACT), fake = copy.querySelectorAll(ACT);
+    copy.querySelectorAll('[id]').forEach(function(n) { n.removeAttribute('id'); });
+    fake.forEach(function(f, i) {
+      var o = real[i];
+      Array.prototype.slice.call(f.attributes).forEach(function(a) { if (/^on/i.test(a.name)) f.removeAttribute(a.name); });
+      f.classList.remove('kt-ic');
+      if (/^(BUTTON|A)$/.test(f.tagName) && !clean(f.textContent) && o.title) f.appendChild(document.createTextNode(o.title.split(/[—(:]/)[0].trim()));
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) {
+        f.value = o.value; f.checked = o.checked;
+        if (f.type === 'checkbox' || f.type === 'radio') f.onclick = function(e) { e.preventDefault(); e.stopPropagation(); o.click(); };
+        else f.onchange = function() { o.value = f.value; o.dispatchEvent(new Event('change', { bubbles: true })); };
+      } else if (!(f.tagName === 'A' && /^https?:|^mailto:|^tel:/.test(f.getAttribute('href') || ''))) {
+        f.onclick = function(e) { e.preventDefault(); e.stopPropagation(); o.click(); };
+      }
+    });
+    return copy;
+  }
+
+  function splitTable(cfg) {
+    var body = typeof cfg[0] === 'string' ? document.getElementById(cfg[0]) : cfg[0];
+    if (!body) return;
+    var table = body.closest('table');
+    var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function(h) { return clean(h.textContent); });
+    if (!heads.length && table.rows[0]) heads = Array.prototype.map.call(table.rows[0].querySelectorAll('th'), function(h) { return clean(h.textContent); });
+    var wrap = el('div', 'jl-split empty'), list = el('div', 'jl-list'), detail = el('div', 'mq-detail');
+    wrap.appendChild(list); wrap.appendChild(detail);
+    var box = table.parentNode;
+    var alone = box.children.length === 1 && box !== body.closest('.page-content');
+    var anchor = alone ? box : table;
+    anchor.parentNode.insertBefore(wrap, anchor);
+    anchor.classList.add('jl-src');
+    var picked = '', limit = 60, timer = null;
+    var pieces = function(node) {
+      var kids = Array.prototype.filter.call(node.childNodes, function(n) { return clean(n.textContent); });
+      return kids.length === 1 && kids[0].nodeType === 1 ? pieces(kids[0]) : kids;
+    };
+    var title = function(r) { var c = r.cells[cfg[1]]; if (!c) return ''; var p = pieces(c); return clean(p.length ? p[0].textContent : c.textContent); };
+
+    function draw() {
+      var rows = Array.prototype.filter.call(body.rows, function(r) { return r.cells.length > 2 && r.style.display !== 'none' && r.cells[0].tagName !== 'TH'; });
+      var scroll = list.scrollTop;
+      list.textContent = ''; detail.textContent = '';
+      wrap.classList.toggle('empty', !rows.length);
+      if (!rows.length) {
+        var note = el('div', 'mq-empty', clean(body.textContent) || 'Nothing to show yet.');
+        list.appendChild(note);
+        return;
+      }
+      var keys = rows.map(function(r) { return title(r) + '|' + clean((r.cells[0] || {}).textContent); });
+      var at = keys.indexOf(picked);
+      if (at < 0) { at = 0; picked = keys[0]; }
+      rows.slice(0, limit).forEach(function(r, i) {
+        var card = el('div', 'mq-card' + (i === at ? ' on' : '')), top = el('div', 'mq-card-top');
+        card.tabIndex = 0; card.setAttribute('role', 'button');
+        top.appendChild(el('b', '', title(r) || '—'));
+        var st = r.cells[cfg[3]];
+        if (st && clean(st.textContent)) {
+          var sel = st.querySelector('select');
+          top.appendChild(el('span', 'kq-pill', sel ? clean((sel.options[sel.selectedIndex] || {}).text) : clean(st.textContent).slice(0, 28)));
+          top.lastChild.style.background = '#f1f1f4';
+        }
+        card.appendChild(top);
+        card.appendChild(el('div', 'mq-sub', cfg[2].map(function(c) { return r.cells[c] ? clean(r.cells[c].textContent).slice(0, 60) : ''; }).filter(Boolean).join(' · ')));
+        var pick = function() { picked = keys[i]; draw(); };
+        card.onclick = pick;
+        card.onkeydown = function(e) { if (e.key === 'Enter') pick(); };
+        list.appendChild(card);
+      });
+      if (rows.length > limit) {
+        var more = el('button', 'mq-btn kq-more', 'Show more (' + (rows.length - limit) + ' left)');
+        more.type = 'button';
+        more.onclick = function() { limit += 60; draw(); };
+        list.appendChild(more);
+      }
+      list.scrollTop = scroll;
+
+      var row = rows[at], head = el('div', 'mq-head'), h = el('div');
+      h.appendChild(el('h2', '', title(row) || '—'));
+      head.appendChild(h);
+      var fields = el('div', 'jl-fields'), actions = el('div', 'mq-actions');
+      Array.prototype.forEach.call(row.cells, function(cell, c) {
+        var name = heads[c] || '';
+        if (c === cfg[1] && !cell.querySelector(ACT)) {
+          // the title cell often carries a second line (JLID, email): keep it
+          var rest = pieces(cell).slice(1).map(function(n) { return clean(n.textContent); }).join(' · ');
+          if (rest) h.appendChild(el('div', 'mq-sub', rest));
+          return;
+        }
+        var controls = cell.querySelectorAll('button, a');
+        if (controls.length && /^(actions?|hs|hs deal|chat|link|)$/i.test(name)) {
+          var m = mirror(cell);
+          while (m.firstChild) actions.appendChild(m.firstChild);
+          return;
+        }
+        var f = el('div');
+        f.appendChild(el('small', '', name));
+        var v = el('div'), copy = mirror(cell);
+        while (copy.firstChild) v.appendChild(copy.firstChild);
+        if (!clean(v.textContent) && !v.children.length) v.textContent = '—';
+        f.appendChild(v);
+        fields.appendChild(f);
+      });
+      // some tables keep extra facts in a hidden row underneath: show them here
+      var extra = row.nextElementSibling;
+      if (extra && extra.cells.length === 1 && clean(extra.textContent)) {
+        var more2 = el('div', 'kq-more-info'), c2 = mirror(extra.cells[0]);
+        while (c2.firstChild) more2.appendChild(c2.firstChild);
+        fields.appendChild(more2);
+        more2.style.gridColumn = '1 / -1'; more2.style.padding = '0';
+      } else if (row.onclick) {
+        var open = el('button', '', 'Open record');
+        open.type = 'button';
+        open.onclick = function() { row.click(); };
+        actions.appendChild(open);
+      }
+      detail.appendChild(head); detail.appendChild(fields);
+      if (actions.childNodes.length) detail.appendChild(actions);
+    }
+    var later = function() { clearTimeout(timer); timer = setTimeout(draw, 60); };
+    new MutationObserver(later).observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'disabled'] });
+    draw();
+  }
+
+  function autoSplit(id) {
+    var box = document.getElementById(id);
+    if (!box) return;
+    var run = function() {
+      var table = box.querySelector('table:not([data-split])');
+      if (!table || !table.rows.length) return;
+      table.setAttribute('data-split', '1');
+      var heads = Array.prototype.map.call(table.rows[0].cells, function(c) { return clean(c.textContent); });
+      var find = function(re) { for (var i = 0; i < heads.length; i++) if (re.test(heads[i])) return i; return -1; };
+      var name = Math.max(0, find(/teacher|learner|name/i)), status = find(/status/i);
+      var under = heads.map(function(h, i) { return i; }).filter(function(i) { return i !== name && i !== status; }).slice(0, 2);
+      splitTable([table.tBodies[0], name, under, status]);
+    };
+    new MutationObserver(run).observe(box, { childList: true, subtree: true });
+    run();
+  }
+
+  // Long forms: a side panel lists what is still empty and presses the form's own submit button
+  function guide(id) {
+    var form = document.getElementById(id);
+    if (!form) return;
+    var wrap = el('div', 'jl-guided'), side = el('aside', 'jl-guide');
+    form.parentNode.insertBefore(wrap, form);
+    wrap.appendChild(form); wrap.appendChild(side);
+    var draw = function() {
+      if (!form.offsetParent) return;
+      var missing = Array.prototype.filter.call(form.querySelectorAll('input[required], select[required], textarea[required]'), function(f) { return !String(f.value || '').trim(); });
+      var names = missing.map(function(f) {
+        var l = (f.id && form.querySelector('label[for="' + f.id + '"]')) || (f.closest('.form-group') || form).querySelector('label');
+        return clean(l ? l.textContent : f.placeholder || f.name || f.id).replace(/\s*\*$/, '');
+      });
+      var key = names.join('|') + '#';
+      if (side.dataset.key === key) return;
+      side.dataset.key = key;
+      side.textContent = '';
+      side.appendChild(el('h3', '', 'Before you send'));
+      side.appendChild(el('div', 'mq-sub', 'Checked live from the form.'));
+      if (names.length) {
+        var ul = el('ul');
+        names.forEach(function(n, i) {
+          var li = el('li', '', n);
+          li.onclick = function() { missing[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); missing[i].focus(); };
+          ul.appendChild(li);
+        });
+        side.appendChild(ul);
+      } else side.appendChild(el('div', 'ok', 'Required fields are filled.'));
+    };
+    setInterval(draw, 1000);
+    draw();
+  }
+
+  // Long pages with headings: list them down the side to jump between
+  function steps(pageId) {
+    var page = document.getElementById(pageId);
+    if (!page) return;
+    var heads = Array.prototype.filter.call(page.querySelectorAll('h2, h3, h4'), function(h) { return /^\s*\d+\./.test(h.textContent); });
+    if (heads.length < 2) return;
+    var box = heads[0].parentNode;
+    while (box && box !== page && !heads.every(function(h) { return box.contains(h); })) box = box.parentNode;
+    if (!box || box === page) return;
+    var wrap = el('div', 'jl-steps'), nav = el('nav');
+    box.parentNode.insertBefore(wrap, box);
+    heads.forEach(function(h) {
+      var b = el('button', '', clean(h.textContent).replace(/\s*\(.*\)$/, ''));
+      b.type = 'button';
+      b.onclick = function() { h.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+      nav.appendChild(b);
+    });
+    wrap.appendChild(nav); wrap.appendChild(box);
+  }
+
+  function arrange() {
+    // dashboard: the score card goes to the bottom, stuck migrations take the full width
+    var dash = document.getElementById('dashboardPage'), score = document.getElementById('impactScoreCard');
+    if (dash && score) dash.appendChild(score);
+    var ops = document.querySelector('#operationsPage [onclick*="Tab("], #operationsPage [data-tab]');
+    if (ops && ops.parentNode.children.length > 2) ops.parentNode.classList.add('jl-sidetabs');
+    ['invoiceForm', 'renewalForm', 'minecraftEmailForm', 'robloxEmailForm'].forEach(guide);
+    steps('personaPage');
+  }
+
+  function start() {
+    try { arrange(); } catch (e) { console.warn('[layout]', e); }
+    AUTO.forEach(function(id) { try { autoSplit(id); } catch (e) { console.warn('[layout]', id, e); } });
+    SPLITS.forEach(function(cfg) { try { splitTable(cfg); } catch (e) { console.warn('[layout]', cfg[0], e); } });
+    buildSlim();
+    document.body.classList.add('newlook');
+    // one theme only: an old saved dark setting must not bring the old colours back
+    var light = function() { if (document.body.classList.contains('dark-mode')) document.body.classList.remove('dark-mode'); };
+    light();
+    new MutationObserver(light).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    var main = document.querySelector('#appContainer .main-content');
+    if (main && !document.getElementById('cmdBar')) {
+      var bar = document.createElement('div');
+      bar.id = 'cmdBar';
+      bar.innerHTML = '<button type="button"><span>Search a page, tab or JLID<\/span><span>Ctrl K<\/span><\/button>';
+      bar.firstChild.onclick = open;
+      main.insertBefore(bar, main.firstChild);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>

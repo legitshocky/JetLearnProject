@@ -55,6 +55,8 @@ function aiReadSchedule(facts, days) {
   var rx = _freqFromRegex(all);
   var res = { sessions: days.map(function(d) { return { day: d, every: 'weekly' }; }), evidence: '', confidence: 'low', source: 'default', ai: false };
   if (!all.trim()) return res;
+  // Nothing in the notes hints at anything but weekly: do not spend time asking the AI.
+  if (!/fortnight|alternat|bi[- ]?week|every\s+(other|\d|two|three|four|second|third|fourth)|other week|once\s+(a|in|every)|month|\b(2|two|3|three|4|four)\s*weeks?\b|\b[24]w\b/i.test(all)) return res;
 
   var ai = null;
   try {
@@ -65,7 +67,7 @@ function aiReadSchedule(facts, days) {
       + 'Use weekly unless the notes clearly say otherwise. "2 classes a week" or "twice a week" means weekly on two days, NOT less often. '
       + 'Only choose a non-weekly value when you can quote the exact words that say so. If the notes talk about a different learner, a past arrangement, or are unclear, use weekly.\n'
       + 'Answer JSON only: {"sessions":[{"day":"<one of the class days>","every":"weekly|2w|4w|monthly"}],"confidence":"high|low","evidence":"exact words from the notes, or empty"}';
-    var out = JSON.parse(_callGemini([{ role: 'user', parts: [{ text: prompt }] }], null, 512));
+    var out = JSON.parse(_callGemini([{ role: 'user', parts: [{ text: prompt }] }], _fastGeminiModel(), 512));
     ai = _ssNormalize(out, days);
     res.ai = true;
   } catch (e) {

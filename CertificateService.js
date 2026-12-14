@@ -973,12 +973,12 @@ function sendCourseCertificateEmail(jlid, learnerName, courseName, parentEmail, 
     + '</td></tr></table>';
 
     // 3. Send — to every contact email on the deal, not just the one passed in
-    GmailApp.sendEmail(_resolveAllCertEmails(jlid, parentEmail), subject, '', {
+    sendAppMail({
+      to         : _resolveAllCertEmails(jlid, parentEmail),
+      subject    : subject,
       htmlBody   : htmlBody,
       attachments: [pdfBlob],
-      name       : 'JetLearn',
-      from       : 'hello@jet-learn.com',
-      replyTo    : 'hello@jet-learn.com'
+      name       : 'JetLearn'
     });
 
     // 4. Audit log
@@ -1074,12 +1074,12 @@ function resendCertificate(jlid, learnerName, courseName, parentEmail, parentNam
     // learner (not just this one), inline preview + share buttons, instead
     // of a raw Drive link to a single PDF.
     var myCertsUrl = jlid ? 'https://jetlearn-kit-links.web.app/certificates/' + encodeURIComponent(jlid) : '';
-    GmailApp.sendEmail(_resolveAllCertEmails(jlid, parentEmail), subject, '', {
+    sendAppMail({
+      to         : _resolveAllCertEmails(jlid, parentEmail),
+      subject    : subject,
       htmlBody   : '<p>Dear ' + (parentName || 'Parent') + ',</p><p>Please find attached the certificate for <b>' + learnerName + '</b> completing <b>' + courseName + '</b>.</p>' + (myCertsUrl ? '<p>You can also view all of ' + learnerName + '\'s certificates online: <a href="' + myCertsUrl + '">View Certificates</a></p>' : '') + '<p>Team JetLearn</p>',
       attachments: [pdfBlob],
-      name       : 'JetLearn',
-      from       : 'hello@jet-learn.com',
-      replyTo    : 'hello@jet-learn.com'
+      name       : 'JetLearn'
     });
 
     _logCertificate(jlid, learnerName, courseName, year, parentEmail, performedBy, pdfBlob._driveUrl || '', 'Re-sent', 'Resent from dashboard');
@@ -1621,12 +1621,12 @@ function sendBulkCertificates(data) {
     + '</td></tr></table>';
 
     // ── Send — to every contact email on the deal, not just the one passed in ──
-    GmailApp.sendEmail(_certWithExtras(_resolveAllCertEmails(jlid, parentEmail), data.extraEmails), subject, '', {
+    sendAppMail({
+      to         : _certWithExtras(_resolveAllCertEmails(jlid, parentEmail), data.extraEmails),
+      subject    : subject,
       htmlBody   : htmlBody,
       attachments: blobs,
-      name       : 'JetLearn',
-      from       : 'hello@jet-learn.com',
-      replyTo    : 'hello@jet-learn.com'
+      name       : 'JetLearn'
     });
 
     // ── Log each cert (use results array for accurate status + driveUrl) ─────

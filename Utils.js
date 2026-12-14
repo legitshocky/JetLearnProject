@@ -170,11 +170,27 @@ function logMigrationTiming(mode, jlid, seconds) {
   mode = mode === 'auto' ? 'auto' : 'manual';
   seconds = Math.round(Number(seconds) || 0);
   if (seconds > 0 && seconds < 3600) {
-    all[mode] = (all[mode] || []).concat([{ j: String(jlid || ''), s: seconds, d: new Date().toISOString().slice(0, 10) }]).slice(-50);
+    var slow = '';
+    try {
+      var cache = CacheService.getScriptCache(), steps = [];
+      ['migver_', 'migprog_'].forEach(function(k) {
+        if (mode !== 'auto' && k === 'migver_') return;
+        var o = JSON.parse(cache.get(k + String(jlid || '').trim()) || '{}');
+        steps = steps.concat(o.steps || []);
+      });
+      slow = steps.filter(function(x) { return x.ms >= 3000; }).sort(function(a, b) { return b.ms - a.ms; }).slice(0, 4)
+        .map(function(x) { return String(x.label).slice(0, 45) + ' ' + Math.round(x.ms / 1000) + 's'; }).join(', ');
+    } catch (e) {}
+    all[mode] = (all[mode] || []).concat([{ j: String(jlid || ''), s: seconds, d: new Date().toISOString().slice(0, 10), at: Date.now(), t: slow }]).slice(-30);
+    // one script property holds 9 KB: keep step details for the latest 8 runs of each kind only
+    ['manual', 'auto'].forEach(function(m) { (all[m] || []).slice(0, -8).forEach(function(x) { delete x.t; }); });
     props.setProperty('MIG_TIMINGS', JSON.stringify(all));
   }
   var avg = function(list) { return list && list.length ? { n: list.length, avg: Math.round(list.reduce(function(a, x) { return a + x.s; }, 0) / list.length) } : { n: 0, avg: 0 }; };
-  return { manual: avg(all.manual), auto: avg(all.auto) };
+  var recent = [];
+  ['manual', 'auto'].forEach(function(m) { (all[m] || []).forEach(function(x) { recent.push({ mode: m, j: x.j, s: x.s, d: x.d, at: x.at || 0, t: x.t || '' }); }); });
+  recent.sort(function(a, b) { return String(b.d).localeCompare(String(a.d)) || b.at - a.at; });
+  return { manual: avg(all.manual), auto: avg(all.auto), recent: recent.slice(0, 20) };
 }
 
 function getMigrationProgress(jlid) {

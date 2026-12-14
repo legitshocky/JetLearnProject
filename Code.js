@@ -299,6 +299,10 @@ function doGet(e) {
     var activeEmail = '';
     try { activeEmail = Session.getActiveUser().getEmail() || ''; } catch(ee) {}
     template.activeUserEmail = activeEmail;
+    // Google's own account screen, returning to this app. Used by "Use another account" on the login page.
+    var appUrl = '';
+    try { appUrl = ScriptApp.getService().getUrl() || ''; } catch(ue) {}
+    template.accountChooserUrl = appUrl ? 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(appUrl) : '';
 
     // Currency rates loaded async on client after page serves — do NOT block doGet
     template.currencyRatesJson = JSON.stringify(_CURRENCY_FALLBACK_RATES);
@@ -911,7 +915,7 @@ function updateJetGuideByIndex(rowIndex, updates) {
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-const APP_VERSION = "10.92";
+const APP_VERSION = "11.18";
 
 function getAppVersion() {
   return APP_VERSION;

@@ -52,6 +52,15 @@ function _resolveGeminiModel(requested, apiKey) {
   return req || 'gemini-2.5-flash';
 }
 
+// The lightest model available, for short checks inside a migration where speed matters.
+function _fastGeminiModel() {
+  try {
+    var lite = JSON.parse(PropertiesService.getScriptProperties().getProperty('AI_AUTO_MODELS') || '[]').filter(function(m) { return /lite/.test(m); })[0];
+    if (lite) return lite;
+  } catch (e) {}
+  return 'gemini-2.5-flash-lite';
+}
+
 // ── Gemini API call helper ────────────────────────────────────────────────────
 function _callGemini(contents, model, maxTokens) {
   const apiKey = PropertiesService.getScriptProperties().getProperty(GEMINI_API_KEY_PROP);

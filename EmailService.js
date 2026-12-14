@@ -315,51 +315,22 @@ function sendParentOnboardingWithInvoice(formData, attachmentsBase64) {
   }
 }
 
-// Who the app's emails come from. The web app runs as the person who deployed it, so every email leaves THEIR mailbox. Only GmailApp can
-// send "as" another address, and only if that address is a verified "Send mail as" alias of that mailbox. This returns { from, replyTo } when
-// CONFIG.EMAIL.FROM (hello@jet-learn.com) is usable, and just { replyTo } when it is not (the email then goes from the deploying account).
-function _emailSenderOptions() {
-  var want = String(CONFIG.EMAIL.FROM || '').trim();
-  var out = { replyTo: want };
-  if (!want) return {};
-  var cache = null, key = 'EMAIL_ALIAS_OK_' + want.toLowerCase(), hit = null;
-  try { cache = CacheService.getScriptCache(); hit = cache.get(key); } catch (e) {}
-  var ok;
-  if (hit !== null && hit !== undefined) ok = hit === '1';
-  else {
-    ok = false;
-    try {
-      var me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
-      var aliases = (GmailApp.getAliases() || []).map(function(a) { return String(a).toLowerCase(); });
-      ok = me === want.toLowerCase() || aliases.indexOf(want.toLowerCase()) > -1;
-    } catch (e2) { Logger.log('[email sender] alias check failed: ' + e2.message); }
-    try { if (cache) cache.put(key, ok ? '1' : '0', 21600); } catch (e3) {}
-  }
-  if (ok) out.from = want;
-  return out;
-}
-
-// Run from the Apps Script editor: says who the app's emails really come from and whether hello@ can be used. Sends nothing.
-function checkEmailSender() {
-  try { CacheService.getScriptCache().remove('EMAIL_ALIAS_OK_' + String(CONFIG.EMAIL.FROM || '').toLowerCase()); } catch (e) {}
-  var me = '', aliases = [];
-  try { me = Session.getEffectiveUser().getEmail(); } catch (e) {}
-  try { aliases = GmailApp.getAliases() || []; } catch (e) {}
-  var o = _emailSenderOptions();
-  var msg = 'The app runs as ' + me + '. Verified "send as" aliases on that mailbox: ' + (aliases.length ? aliases.join(', ') : 'none') + '. '
-    + (o.from ? 'Emails are sent FROM ' + o.from + '.' : 'Emails go FROM ' + me + ' because ' + CONFIG.EMAIL.FROM + ' is not a verified alias there (replies are still directed to ' + CONFIG.EMAIL.FROM + ').');
-  Logger.log('[checkEmailSender] ' + msg);
-  return { runsAs: me, aliases: aliases, from: o.from || me, usingAlias: !!o.from, message: msg };
-}
-
 // One way for the whole app to send an email, so every message behaves the same: from hello@jet-learn.com when that address is allowed on the
 // sending mailbox (falls back to the mailbox the app runs as), reply-to hello@. Takes the same object MailApp.sendEmail took
 // ({ to, cc, bcc, subject, htmlBody | body, name, replyTo, attachments, inlineImages }); a "from" in it is ignored on purpose.
+// GmailApp sends emoji as "������", and emails carry no icons anyway: every subject, body and text goes through this before sending.
+function _noEmoji(text) {
+  if (!text) return text;
+  return String(text)
+    .replace(/(?:[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FFFD}][\u{FE0F}\u{200D}]*)+[ \t]?/gu, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+}
+
 function sendAppMail(msg) {
   msg = msg || {};
   var so = _emailSenderOptions();
   var opts = { name: msg.name || CONFIG.EMAIL.FROM_NAME };
-  if (msg.htmlBody) opts.htmlBody = msg.htmlBody;
+  if (msg.htmlBody) opts.htmlBody = _noEmoji(msg.htmlBody);
   if (msg.cc) opts.cc = msg.cc;
   if (msg.bcc) opts.bcc = msg.bcc;
   if (msg.attachments) opts.attachments = msg.attachments;
@@ -369,7 +340,8 @@ function sendAppMail(msg) {
   if (replyTo) opts.replyTo = replyTo;
   if (so.from) opts.from = so.from;
   var plain = msg.body || (msg.htmlBody ? 'This email is best viewed in an HTML-capable mail client.' : '');
-  GmailApp.sendEmail(msg.to, msg.subject || '', plain, opts);
+  GmailApp.sendEmail(msg.to, _noEmoji(msg.subject || '').trim(), _noEmoji(plain), opts);
+  _emailSenderLog(so.key, so.sentAs, true);
 }
 
 function sendTrackedEmail(payload) {

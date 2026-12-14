@@ -23,7 +23,7 @@
 
 
 </head>
-<body>
+<body class="newlook">
 
   <!-- Data Store for Live Currency Rates -->
   <div id="data-store" data-rates='<?= currencyRatesJson ?>' style="display: none;"></div>
@@ -48,31 +48,19 @@
 
       <!-- Main Login View -->
       <div id="loginView" class="login-view">
-          <div class="login-left">
-              <div class="login-left-inner">
-                  <div class="login-logo"><i class="fas fa-rocket"></i><h1>JetLearn</h1></div>
-                  <div class="login-kicker">Operational intelligence at scale</div>
-                  <h2 class="login-title">Command<span>Center</span></h2>
-                  <p class="login-subtitle">Run migrations, onboarding, learner communication, and intervention workflows from one sharp operational cockpit.</p>
-                  <div class="login-features">
-                      <div class="feature-item"><div class="feature-icon"><i class="fas fa-paper-plane"></i></div><div class="feature-text"><h3>Automated Onboarding</h3><p>Launch parent-ready flows in a few clicks.</p></div></div>
-                      <div class="feature-item"><div class="feature-icon"><i class="fas fa-exchange-alt"></i></div><div class="feature-text"><h3>Seamless Migrations</h3><p>Track every intervention with audit depth.</p></div></div>
-                      <div class="feature-item"><div class="feature-icon"><i class="fas fa-chart-line"></i></div><div class="feature-text"><h3>Real-time Analytics</h3><p>Spot volume, bottlenecks, and risk live.</p></div></div>
-                      <div class="feature-item feature-item-accent">
-                        <div class="feature-icon feature-icon-accent">
-                          <i class="fas fa-brain"></i>
-                        </div>
-                        <div class="feature-text">
-                          <h3>AI Powered Tools <span class="feature-badge">NEW</span></h3>
-                          <p>Sharper decisions, faster operator response.</p>
-                        </div>
-                      </div>
-                  </div>
-              </div>
-              <div class="login-stat-row">
-                <div class="login-stat"><span class="login-stat-num">12k+</span><span class="login-stat-label">Migrated</span></div>
-                <div class="login-stat"><span class="login-stat-num">98%</span><span class="login-stat-label">Success rate</span></div>
-                <div class="login-stat"><span class="login-stat-num">24/7</span><span class="login-stat-label">Ops visibility</span></div>
+          <div class="login-left jl-side">
+              <img src="https://cdn.jsdelivr.net/gh/legitshocky/Jet-learn-Images@main/Logo.png" alt="JetLearn">
+              <svg class="jl-art" viewBox="0 0 300 170" aria-hidden="true">
+                <circle cx="238" cy="42" r="26" fill="#fff" opacity=".75"/>
+                <path class="jl-trail" d="M12 150 C 80 150, 90 70, 150 82 S 215 105, 228 62" fill="none" stroke="#17171c" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 10"/>
+                <g class="jl-plane"><path d="M222 66 L282 22 L252 84 L244 66 Z" fill="#17171c"/><path d="M244 66 L282 22 L240 80 Z" fill="#4d4d57"/></g>
+                <path d="M30 60 q8 -16 24 -9 q10 -14 26 -3 q16 -1 15 12 Z" fill="#fff" opacity=".8"/>
+                <path d="M150 150 q8 -14 22 -8 q9 -12 23 -3 q14 -1 13 11 Z" fill="#fff" opacity=".6"/>
+              </svg>
+              <div>
+                  <h2>Ready for take-off</h2>
+                  <p>Command Center: one place for every learner journey.</p>
+                  <ul><li>Migrations and onboarding</li><li>Parent and teacher messages</li><li>Kits, invoices and reports</li></ul>
               </div>
           </div>
           <div class="login-right">
@@ -95,6 +83,16 @@
                       </svg>
                       <span>Continue with Google</span>
                     </button>
+
+                    <? if (accountChooserUrl) { ?>
+                    <a href="<?= accountChooserUrl ?>" target="_top" class="google-signin-btn" style="margin-top:10px;box-sizing:border-box;text-decoration:none;">
+                      <i class="fas fa-user-plus" aria-hidden="true"></i>
+                      <span>Use another account</span>
+                    </a>
+                    <? if (activeUserEmail) { ?>
+                    <div class="login-assist-note" style="margin-top:10px;font-size:0.82rem;text-align:center;">Signed in to Google as <?= activeUserEmail ?></div>
+                    <? } ?>
+                    <? } ?>
 
                     <div class="signin-divider">
                       <span></span>
@@ -208,27 +206,19 @@
           </div>
       </div>
       <div id="loggedOutView" class="login-view hidden">
-          <div class="login-left logout-left">
-              <div class="login-left-inner">
-                  <div class="login-logo"><i class="fas fa-comment-dots"></i><h1>JetLearn</h1></div>
-                  <div class="login-kicker">Session paused</div>
-                  <h2 class="login-title">You stepped<span>away.</span></h2>
-                  <p class="login-subtitle">For security, your workspace was signed out after inactivity. Sign in again to jump right back into operations.</p>
-                  <div class="logout-timeline">
-                      <div class="logout-note">
-                          <span class="logout-note-label">System note</span>
-                          <p>Session paused automatically to protect learner, parent, and operational data.</p>
-                      </div>
-                      <div class="logout-note logout-note-right">
-                          <span class="logout-note-label">JetLearn Support</span>
-                          <p>Your previous workspace is ready to resume as soon as you authenticate again.</p>
-                      </div>
-                  </div>
-              </div>
-              <div class="login-stat-row">
-                <div class="login-stat"><span class="login-stat-num" id="loggedOutTimeLabel">Just now</span><span class="login-stat-label">Ended</span></div>
-                <div class="login-stat"><span class="login-stat-num">Protected</span><span class="login-stat-label">Session state</span></div>
-                <div class="login-stat"><span class="login-stat-num">Instant</span><span class="login-stat-label">Re-entry</span></div>
+          <div class="login-left jl-side">
+              <img src="https://cdn.jsdelivr.net/gh/legitshocky/Jet-learn-Images@main/Logo.png" alt="JetLearn">
+              <svg class="jl-art" viewBox="0 0 300 170" aria-hidden="true">
+                <path d="M236 18 a34 34 0 1 0 30 48 a28 28 0 0 1 -30 -48 Z" fill="#f6d00b"/>
+                <g class="jl-stars" fill="#fff"><circle cx="30" cy="30" r="2"/><circle cx="84" cy="56" r="1.5"/><circle cx="140" cy="22" r="2.5"/><circle cx="182" cy="78" r="1.5"/><circle cx="58" cy="100" r="1.5"/><circle cx="270" cy="106" r="2"/></g>
+                <g class="jl-float"><path d="M92 118 L174 96 L120 140 L116 124 Z" fill="#f1f1f4"/><path d="M116 124 L174 96 L108 134 Z" fill="#b9b9c3"/></g>
+                <path d="M62 148 q14 -22 40 -12 q16 -18 44 -4 q26 -6 34 16 Z" fill="#3a3a45"/>
+                <text x="190" y="136" fill="#c9c9d1" font-size="16" font-weight="600">z z</text>
+              </svg>
+              <div>
+                  <h2>Parked for a nap</h2>
+                  <p>You were signed out to protect learner and parent data.</p>
+                  <ul><li>Signed out: <b id="loggedOutTimeLabel">Just now</b></li><li>Sign in again to continue</li></ul>
               </div>
           </div>
           <div class="login-right logout-right">
@@ -262,10 +252,10 @@
   </div>
 
   <!-- Version update banner -->
-  <div id="versionUpdateBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:linear-gradient(90deg,#4f46e5,#7c3aed);color:#fff;padding:10px 20px;display:none;align-items:center;justify-content:center;gap:12px;font-size:0.85rem;font-weight:600;box-shadow:0 2px 12px rgba(79,70,229,0.4);">
+  <div id="versionUpdateBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:linear-gradient(90deg,#17171c,#17171c);color:#fff;padding:10px 20px;display:none;align-items:center;justify-content:center;gap:12px;font-size:0.85rem;font-weight:600;box-shadow:0 2px 12px rgba(23,23,28,0.4);">
     <i class="fas fa-rocket" style="font-size:0.9rem;"></i>
     <span>New version available — reload to get the latest updates.</span>
-    <button onclick="window.location.reload()" style="background:#fff;color:#4f46e5;border:none;border-radius:6px;padding:5px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;">Reload Now</button>
+    <button onclick="window.location.reload()" style="background:#fff;color:#17171c;border:none;border-radius:6px;padding:5px 14px;font-size:0.8rem;font-weight:700;cursor:pointer;">Reload Now</button>
     <button onclick="document.getElementById('versionUpdateBanner').style.display='none'" style="background:rgba(255,255,255,0.15);color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:0.78rem;cursor:pointer;margin-left:4px;">Dismiss</button>
   </div>
 
@@ -298,10 +288,10 @@
           <span id="kitPendingBadge" class="badge" style="display:none;background:#f59e0b;color:#fff;" title="Overdue / awaiting delivery reply">0</span>
           <span id="kitAddrReceivedBadge" class="badge" style="display:none;background:#0d9488;color:#fff;margin-left:3px;" title="Address received — order pending">0</span>
           <span id="kitNeedsCallBadge" class="badge" style="display:none;background:#dc2626;color:#fff;margin-left:3px;" title="No reply after nudges — call the parent">0</span>
-          <span id="kitReimbursementBadge" class="badge" style="display:none;background:#7c3aed;color:#fff;margin-left:3px;" title="Parent purchased — reimbursement pending">0</span>
+          <span id="kitReimbursementBadge" class="badge" style="display:none;background:#17171c;color:#fff;margin-left:3px;" title="Parent purchased — reimbursement pending">0</span>
         </div>
 
-        <div class="menu-item" data-page="operations"><i class="fas fa-bolt"></i><span>Operations</span><span id="opsPendingBadge" class="badge" style="display:none;background:#6366f1;color:#fff;">!</span></div>
+        <div class="menu-item" data-page="operations"><i class="fas fa-bolt"></i><span>Operations</span><span id="opsPendingBadge" class="badge" style="display:none;background:#17171c;color:#fff;">!</span></div>
 
         <span class="sidebar-section-label">Tools</span>
         <div class="menu-item" data-page="tpWorkspace" id="tpWorkspaceMenuItem" style="display:none;"><i class="fas fa-user-check"></i><span>TP Workspace</span></div>
@@ -339,7 +329,7 @@
                 style="width:40px;height:40px;border-radius:50%;background:#fff;border:1.5px solid #e2e8f0;
                        box-shadow:0 2px 10px rgba(0,0,0,0.10);cursor:pointer;display:flex;align-items:center;
                        justify-content:center;color:#475569;transition:box-shadow .15s,border-color .15s;"
-                onmouseover="this.style.boxShadow='0 4px 18px rgba(99,102,241,0.18)';this.style.borderColor='#c7d2fe'"
+                onmouseover="this.style.boxShadow='0 4px 18px rgba(23,23,28,0.18)';this.style.borderColor='#dcdce2'"
                 onmouseout="this.style.boxShadow='0 2px 10px rgba(0,0,0,0.10)';this.style.borderColor='#e2e8f0'"
                 title="Notifications">
                 <i class="fas fa-bell" style="font-size:0.95rem;"></i>
@@ -353,18 +343,18 @@
                    z-index:9600;overflow:hidden;animation:notifSlideIn .15s ease;">
                 <div style="padding:13px 16px 11px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;">
                   <div style="display:flex;align-items:center;gap:8px;">
-                    <i class="fas fa-bell" style="color:#6366f1;font-size:0.82rem;"></i>
+                    <i class="fas fa-bell" style="color:#17171c;font-size:0.82rem;"></i>
                     <span style="font-weight:700;font-size:0.9rem;color:#0f172a;">Notifications</span>
                   </div>
                   <button onclick="markAllNotifRead()" style="background:none;border:none;cursor:pointer;font-size:0.72rem;
-                          color:#6366f1;font-weight:600;padding:3px 8px;border-radius:6px;transition:background .12s;"
-                          onmouseover="this.style.background='#ede9fe'" onmouseout="this.style.background='none'">
+                          color:#17171c;font-weight:600;padding:3px 8px;border-radius:6px;transition:background .12s;"
+                          onmouseover="this.style.background='#ececf0'" onmouseout="this.style.background='none'">
                     Mark all read
                   </button>
                 </div>
                 <div id="notifList" style="max-height:360px;overflow-y:auto;">
                   <div style="text-align:center;padding:2.5rem 1rem;color:#94a3b8;font-size:0.82rem;">
-                    <i class="fas fa-spinner fa-spin" style="font-size:1.4rem;display:block;margin-bottom:8px;color:#c7d2fe;"></i>
+                    <i class="fas fa-spinner fa-spin" style="font-size:1.4rem;display:block;margin-bottom:8px;color:#dcdce2;"></i>
                     Loading notifications…
                   </div>
                 </div>
@@ -383,7 +373,7 @@
           <div class="kpi-card-v2">
             <div class="kpi-header">
               <span class="kpi-title">Active Learners</span>
-              <span class="kpi-badge" style="background: #ede9fe; color: #5b21b6;">Live</span>
+              <span class="kpi-badge" style="background: #ececf0; color: #17171c;">Live</span>
             </div>
             <div class="kpi-main">
               <span class="kpi-value" id="kpiActiveLearnersValue">...</span>
@@ -421,7 +411,7 @@
         <div style="display:grid;grid-template-columns:1fr 2fr;gap:1.25rem;margin-top:1.5rem;" id="impactRow">
 
           <!-- Global Impact Score Card -->
-          <div id="impactScoreCard" style="background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%);border-radius:20px;padding:1.75rem;color:#fff;position:relative;overflow:hidden;min-height:190px;">
+          <div id="impactScoreCard" style="background:linear-gradient(135deg,#17171c 0%,#17171c 100%);border-radius:20px;padding:1.75rem;color:#fff;position:relative;overflow:hidden;min-height:190px;">
             <div style="position:absolute;top:-30px;right:-30px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,0.06);"></div>
             <div style="position:absolute;bottom:-20px;right:20px;width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.04);"></div>
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;">
@@ -620,87 +610,92 @@
         </div>
 
         <!-- Migration Tab -->
-        <div id="migrationTab" class="tab-content">
+        <div id="migrationTab" class="tab-content" data-stage="find">
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
           <div class="form-container form-container-wide">
             <h2 class="form-title">Learner Migration Details</h2>
 
             <!-- Ready to migrate — pick from here instead of typing a JLID -->
-            <div id="migLookup" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin-bottom:1rem;">
-              <span style="font-size:0.82rem;color:#64748b;"><i class="fas fa-search" style="margin-right:6px;"></i>Look up a learner</span>
-              <input type="text" id="migLookupJlid" placeholder="Enter JLID, e.g. JL52767973402C" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();migLookup();}" style="flex:1;min-width:220px;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:0.85rem;font-family:monospace;">
-              <button type="button" onclick="migLookup()" style="background:#6366f1;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:0.82rem;font-weight:600;cursor:pointer;"><i class="fas fa-cloud-download-alt"></i> Fetch details</button>
+            <div id="migStages" class="mig-stages" aria-label="Migration views"></div>
+            <details id="migTimes" style="margin:-4px 0 14px;font-size:0.84rem;color:#47505f;"></details>
+            <div id="migLookup" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+              <div id="migTitle"><h1>Command centre</h1><p>Your tickets on the left, the selected one on the right</p></div>
+                            <input type="text" id="migLookupJlid" placeholder="Search a learner or teacher, or paste a JLID and press Enter" oninput="rtmSearch(this.value)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();migLookup();}" style="flex:1;min-width:220px;border:1px solid #e2e8f0;border-radius:8px;padding:12px 12px;font-size:0.9rem;font-family:inherit;">
+              <button type="button" onclick="migLookup()" style="background:#17171c;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:0.82rem;font-weight:600;cursor:pointer;"><i class="fas fa-cloud-download-alt"></i> Fetch details</button>
+              <button type="button" id="rtmRunAll" class="mig-runall" onclick="rtmRunAllReady()" disabled>Run all ready</button>
             </div>
             <div id="rtmCard" style="border:1px solid #e2e8f0;border-radius:12px;background:#fff;margin-bottom:1.25rem;overflow:hidden;">
               <style>
                 #rtmCard .rtm-tile{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;text-align:left;cursor:pointer;font-family:inherit;}
-                #rtmCard .rtm-tile:hover{border-color:#c7d2fe;}
-                #rtmCard .rtm-tile.on{border-color:#6366f1;box-shadow:0 0 0 1px #6366f1;}
+                #rtmCard .rtm-tile:hover{border-color:#dcdce2;}
+                #rtmCard .rtm-tile.on{border-color:#17171c;box-shadow:0 0 0 1px #17171c;}
                 #rtmCard .rtm-tile b{display:block;font-size:1.5rem;font-weight:700;line-height:1.1;color:#1e293b;}
-                #rtmCard .rtm-tile span{font-size:0.74rem;color:#64748b;}
+                #rtmCard .rtm-tile span{font-size:0.86rem;color:#64748b;}
                 #rtmCard tr.rtm-row:hover{background:#f8fafc;}
+                #triCard .tri-lane{background:#eceef2;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0;}
+                #triCard .tri-card{background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:16px;margin-bottom:10px;}
+                #triCard .tri-card:last-child{margin-bottom:0;}
+                #triCard .tri-h{font-weight:700;color:#16181d;font-size:0.9rem;margin-bottom:8px;}
+                #triCard .tri-row{background:#fff;border:2px solid transparent;border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.4fr) minmax(0,1.1fr) auto;gap:14px;align-items:center;cursor:pointer;text-align:left;width:100%;font:inherit;color:#16181d;}
+                #triCard .tri-row.on{border-color:#3b5bdb;}
+                #triCard .tri-row small{display:block;font-size:0.8rem;color:#596275;margin-top:3px;overflow-wrap:anywhere;}
+                #triCard .tri-go{border:1px solid #e3e6ec;border-radius:8px;padding:8px 12px;font-weight:600;font-size:0.82rem;white-space:nowrap;}
+                #triCard .tri-flex{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;margin-bottom:12px;}
+                #triCard .tri-t{width:100%;border-collapse:collapse;font-size:0.86rem;}
+                #triCard .tri-t th{text-align:left;color:#596275;font-weight:600;padding:8px 10px;border-bottom:1px solid #e3e6ec;}
+                #triCard .tri-t td{padding:9px 10px;border-bottom:1px solid #e3e6ec;}
+                @media (max-width:1100px){ #triCard .tri-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} }
                 @media (max-width:900px){ #rtmGrid,#triGrid{grid-template-columns:minmax(0,1fr) !important;} #rtmDetail,#triDetail{position:static !important;} }
               </style>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.8rem 1rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
                 <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-                  <span style="font-size:0.85rem;font-weight:700;color:#1e293b;"><i class="fas fa-list-check" style="color:#6366f1;margin-right:6px;"></i>Ready to migrate</span>
-                  <span id="rtmCount" style="background:#6366f1;color:#fff;border-radius:99px;padding:1px 9px;font-size:0.72rem;font-weight:700;">—</span>
+                  <span style="font-size:0.85rem;font-weight:700;color:#1e293b;"><i class="fas fa-list-check" style="color:#17171c;margin-right:6px;"></i>Ready to migrate</span>
+                  <span id="rtmCount" style="background:#17171c;color:#fff;border-radius:99px;padding:1px 9px;font-size:0.86rem;font-weight:700;">—</span>
                   <span id="rtmChips" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <button type="button" id="rtmRunBtn" onclick="rtmRunSelected()" disabled style="background:#6366f1;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:0.78rem;font-weight:600;cursor:pointer;opacity:0.5;"><i class="fas fa-bolt"></i> Run selected (0)</button>
-                  <button type="button" onclick="rtmLoad(true)" title="Refresh" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.78rem;color:#6366f1;cursor:pointer;"><i class="fas fa-sync-alt"></i></button>
-                  <button type="button" onclick="rtmToggleCard()" id="rtmToggleBtn" title="Collapse / expand" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.78rem;color:#64748b;cursor:pointer;"><i class="fas fa-chevron-up"></i></button>
+                  <button type="button" id="rtmRunBtn" onclick="rtmRunSelected()" disabled style="background:#17171c;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:0.86rem;font-weight:600;cursor:pointer;opacity:0.5;"><i class="fas fa-bolt"></i> Run selected (0)</button>
+                  <button type="button" onclick="rtmLoad(true)" title="Refresh" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#17171c;cursor:pointer;"><i class="fas fa-sync-alt"></i></button>
+                  <button type="button" onclick="rtmToggleCard()" id="rtmToggleBtn" title="Collapse / expand" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#64748b;cursor:pointer;"><i class="fas fa-chevron-up"></i></button>
                 </div>
               </div>
-              <div id="rtmProgress" style="display:none;padding:0.6rem 1rem;background:#eef2ff;border-bottom:1px solid #c7d2fe;font-size:0.8rem;color:#3730a3;align-items:center;justify-content:space-between;gap:0.75rem;"></div>
+              <div id="rtmProgress" style="display:none;padding:0.6rem 1rem;background:#f1f1f4;border-bottom:1px solid #dcdce2;font-size:0.86rem;color:#17171c;align-items:center;justify-content:space-between;gap:0.75rem;"></div>
               <div id="rtmTiles" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;"></div>
               <div id="rtmBodyWrap" style="padding:12px 14px;">
-                <div id="rtmGrid" style="display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;align-items:start;">
-                  <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:auto;max-height:480px;">
-                    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
-                      <thead>
-                        <tr style="background:#fff;position:sticky;top:0;z-index:1;box-shadow:0 1px 0 #e2e8f0;">
-                          <th style="padding:8px 10px;width:28px;"><input type="checkbox" id="rtmAll" onclick="rtmToggleAll(this.checked)" title="Select all that can be run in bulk"></th>
-                          <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Learner</th>
-                          <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Teacher change</th>
-                          <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Class (CET)</th>
-                          <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody id="rtmBody"><tr><td colspan="5" style="padding:1.5rem;text-align:center;color:#94a3b8;">Loading…</td></tr></tbody>
-                    </table>
+                <div id="rtmGrid" style="display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;align-items:start;">
+                  <div class="mq-list">
+                    <label class="mq-all"><input type="checkbox" id="rtmAll" onclick="rtmToggleAll(this.checked)"> Select all that can run together</label>
+                    <div id="rtmBody"><div class="mq-empty">Loading…</div></div>
                   </div>
-                  <div id="rtmDetail" style="border:1px solid #e2e8f0;border-radius:10px;padding:16px;position:sticky;top:8px;background:#fff;"></div>
+                  <div id="rtmDetail" class="mq-detail"></div>
                 </div>
               </div>
-              <div id="rtmFoot" style="padding:6px 12px;border-top:1px solid #f1f5f9;font-size:0.7rem;color:#94a3b8;"></div>
+              <div id="rtmFoot" style="padding:6px 12px;border-top:1px solid #f1f5f9;font-size:0.86rem;color:#64748b;"></div>
             </div>
             <div id="triCard" style="border:1px solid #e2e8f0;border-radius:12px;background:#fff;margin-bottom:1.25rem;overflow:hidden;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.8rem 1rem;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
                 <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-                  <span style="font-size:0.85rem;font-weight:700;color:#1e293b;"><i class="fas fa-user-magnifying-glass" style="color:#6366f1;margin-right:6px;"></i>Find teachers</span>
-                  <span id="triCount" style="background:#6366f1;color:#fff;border-radius:99px;padding:1px 9px;font-size:0.72rem;font-weight:700;">—</span>
-                  <span style="font-size:0.72rem;color:#94a3b8;">Triggered · WIP · CLS Rejected — suggest only</span>
+                  <span style="font-size:0.85rem;font-weight:700;color:#1e293b;"><i class="fas fa-user-magnifying-glass" style="color:#17171c;margin-right:6px;"></i>Ticket desk</span>
+                  <span id="triCount" style="background:#17171c;color:#fff;border-radius:99px;padding:1px 9px;font-size:0.86rem;font-weight:700;">—</span>
+                  <span style="font-size:0.86rem;color:#64748b;">Everything about a waiting ticket, without opening HubSpot</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                  <button type="button" onclick="triLoad(true)" title="Refresh" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.78rem;color:#6366f1;cursor:pointer;"><i class="fas fa-sync-alt"></i></button>
-                  <button type="button" onclick="triToggleCard()" id="triToggleBtn" title="Collapse / expand" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.78rem;color:#64748b;cursor:pointer;"><i class="fas fa-chevron-up"></i></button>
+                  <button type="button" id="triViewList" onclick="triSetView('list')" style="border:1px solid #16181d;border-radius:8px;padding:6px 12px;font-size:0.86rem;font-weight:600;cursor:pointer;background:#16181d;color:#fff;">Tickets</button>
+                  <button type="button" id="triViewOverview" onclick="triSetView('overview')" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:0.86rem;font-weight:600;cursor:pointer;background:#fff;color:#16181d;">Daily overview</button>
+                  <button type="button" onclick="triLoad(true)" title="Refresh" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#17171c;cursor:pointer;"><i class="fas fa-sync-alt"></i></button>
+                  <button type="button" onclick="triToggleCard()" id="triToggleBtn" title="Collapse / expand" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#64748b;cursor:pointer;"><i class="fas fa-chevron-up"></i></button>
                 </div>
               </div>
               <div id="triBodyWrap" style="padding:12px 14px;">
-                <div id="triGrid" style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start;">
-                  <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:auto;max-height:520px;">
-                    <table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
-                      <thead><tr style="background:#fff;position:sticky;top:0;z-index:1;box-shadow:0 1px 0 #e2e8f0;">
-                        <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Learner</th>
-                        <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Stage</th>
-                        <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Reason</th>
-                        <th style="padding:8px 10px;text-align:left;color:#64748b;font-weight:600;">Notes</th>
-                      </tr></thead>
-                      <tbody id="triBody"><tr><td colspan="4" style="padding:1.2rem;text-align:center;color:#94a3b8;">Loading…</td></tr></tbody>
-                    </table>
+                <div id="triOverview" style="display:none;"></div>
+                <div id="triListView">
+                <div id="triGrid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,360px);gap:14px;align-items:start;">
+                  <div class="tri-lane">
+                    <div id="triTiles" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
+                    <div class="tri-rows" id="triBody"><div class="tri-card">Loading…</div></div>
                   </div>
-                  <div id="triDetail" style="border:1px solid #e2e8f0;border-radius:10px;padding:16px;position:sticky;top:8px;background:#fff;"></div>
+                  <div id="triDetail" class="tri-lane"></div>
+                </div>
                 </div>
               </div>
             </div>
@@ -713,7 +708,7 @@
                 <div id="migHdMeta" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px;"></div>
               </div>
               <a id="migHdTicket" href="#" target="_blank" style="display:none;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 12px;font-size:0.8rem;color:#475569;text-decoration:none;">Open ticket <i class="fas fa-external-link-alt" style="font-size:0.7rem;"></i></a>
-              <button type="button" onclick="migHdAuto()" style="background:#6366f1;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fas fa-bolt"></i> Auto Migrate</button>
+              <button type="button" onclick="migHdAuto()" style="background:#17171c;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:0.8rem;font-weight:600;cursor:pointer;"><i class="fas fa-bolt"></i> Auto Migrate</button>
             </div>
             <form id="migrationForm" style="display:none;"> <input type="hidden" id="globalMigrationTimezone" value="">
               <div class="formc-shell">
@@ -733,7 +728,7 @@
                     <div style="display: flex; gap: 0.5rem;">
                         <input type="text" id="jlid" class="form-control" placeholder="Enter JLID" required>
                         <button type="button" class="btn btn-outline btn-sm" id="fetchMigrationDataBtn" title="Fetch data from HubSpot"><i class="fas fa-cloud-download-alt"></i></button>
-                        <button type="button" class="btn btn-sm" id="autoMigrateBtn" title="Auto-migrate: send emails + book classes + update ticket" style="background:#6366f1;color:#fff;border:none;white-space:nowrap;display:none;"><i class="fas fa-bolt"></i> Auto Migrate</button>
+                        <button type="button" class="btn btn-sm" id="autoMigrateBtn" title="Auto-migrate: send emails + book classes + update ticket" style="background:#17171c;color:#fff;border:none;white-space:nowrap;display:none;"><i class="fas fa-bolt"></i> Auto Migrate</button>
                     </div>
                     <div id="autoMigrateStatus" style="display:none;margin-top:6px;font-size:0.78rem;padding:6px 10px;border-radius:6px;"></div>
                 </div>
@@ -782,7 +777,8 @@
                 <div class="form-grid">
                 <div class="form-group"><label for="oldTeacher" class="form-label">Old Teacher (Optional)</label><select id="oldTeacher" class="form-control form-select"><option value="" disabled selected>Select old teacher</option></select></div>
                 <div class="form-group"><label for="newTeacher" class="form-label">New Teacher <a href="#" onclick="migReopenIntel();return false;" style="font-weight:500;font-size:0.75rem;margin-left:8px;"><i class="fas fa-graduation-cap"></i> Upskilling &amp; history</a></label><select id="newTeacher" class="form-control form-select" required><option value="" disabled selected>Select new teacher</option></select></div>
-                <div class="form-group full-width" style="background:#f8faff;border:1px solid #e0e7ff;border-radius:10px;padding:14px 16px;">
+                <div class="form-group full-width" id="migFitResult" style="display:none;border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:0.82rem;"></div>
+                <div class="form-group full-width" style="background:#f8faff;border:1px solid #ececf0;border-radius:10px;padding:14px 16px;">
                   <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;">
                     <div style="flex:1;min-width:260px;">
                       <label class="form-label" style="font-size:0.78em;color:var(--text-light);margin-bottom:3px;">Booking Timezone</label>
@@ -805,7 +801,7 @@
                   </div>
                   <div id="migLeaveCheck"></div>
                   <div id="bookClassesRemainingStatus" style="font-size:0.75rem;color:#64748b;margin-top:4px;"></div>
-                  <div id="bookClassesSplitPreview" style="font-size:0.75rem;color:#6366f1;margin-top:2px;"></div>
+                  <div id="bookClassesSplitPreview" style="font-size:0.75rem;color:#17171c;margin-top:2px;"></div>
                   <div style="margin-top:12px;">
                     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
                       <label class="form-label" style="font-size:0.78em;color:var(--text-light);margin:0;">Event Notes / Description</label>
@@ -826,12 +822,12 @@
 
                 <!-- ── CCTC: Old / New course fields — shown only for Course Change Teacher Change ── -->
                 <div id="cctcCourseFields" class="form-group full-width" style="display:none;">
-                  <div style="background:#f5f3ff;border:1.5px solid #c4b5fd;border-radius:12px;padding:16px 20px;">
-                    <p style="margin:0 0 12px;font-size:0.78rem;font-weight:700;color:#6366f1;text-transform:uppercase;letter-spacing:1px;"><i class="fas fa-exchange-alt" style="margin-right:6px;"></i>Course Change Details</p>
+                  <div style="background:#f6f6f8;border:1.5px solid #b9b9c2;border-radius:12px;padding:16px 20px;">
+                    <p style="margin:0 0 12px;font-size:0.78rem;font-weight:700;color:#17171c;text-transform:uppercase;letter-spacing:1px;"><i class="fas fa-exchange-alt" style="margin-right:6px;"></i>Course Change Details</p>
                     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;">
                       <div>
-                        <label class="form-label" style="font-size:0.82rem;">Completed Course <span style="background:#ede9fe;color:#6366f1;font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:20px;margin-left:4px;">Certificate for this</span></label>
-                        <input type="text" id="migOldCourse" class="form-control" readonly style="background:#ede9fe;cursor:default;font-weight:600;color:#1e1b4b;" placeholder="Auto-filled when JLID loads">
+                        <label class="form-label" style="font-size:0.82rem;">Completed Course <span style="background:#ececf0;color:#17171c;font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:20px;margin-left:4px;">Certificate for this</span></label>
+                        <input type="text" id="migOldCourse" class="form-control" readonly style="background:#ececf0;cursor:default;font-weight:600;color:#17171c;" placeholder="Auto-filled when JLID loads">
                       </div>
                       <div>
                         <label class="form-label" style="font-size:0.82rem;">Next Course <span style="background:#dcfce7;color:#16a34a;font-size:0.7rem;font-weight:600;padding:2px 7px;border-radius:20px;margin-left:4px;">From ticket</span></label>
@@ -847,12 +843,12 @@
 
                 <!-- ── Smart Slot Suggester ── -->
                 <div class="form-group full-width" id="slotSuggesterWrap" style="display:none;">
-                  <div style="background:linear-gradient(135deg,rgba(99,102,241,0.06) 0%,rgba(139,92,246,0.04) 100%);border:1.5px solid rgba(99,102,241,0.2);border-radius:14px;padding:1.25rem;">
+                  <div style="background:linear-gradient(135deg,rgba(23,23,28,0.06) 0%,rgba(23,23,28,0.04) 100%);border:1.5px solid rgba(23,23,28,0.2);border-radius:14px;padding:1.25rem;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;flex-wrap:wrap;gap:8px;">
                       <div style="display:flex;align-items:center;gap:8px;">
-                        <i class="fas fa-magic" style="color:#6366f1;"></i>
+                        <i class="fas fa-magic" style="color:#17171c;"></i>
                         <span style="font-weight:700;font-size:0.88rem;color:#0f172a;">Smart Slot Match</span>
-                        <span style="font-size:0.7rem;color:#6366f1;background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:99px;font-weight:600;">AI-assisted</span>
+                        <span style="font-size:0.7rem;color:#17171c;background:rgba(23,23,28,0.1);padding:2px 8px;border-radius:99px;font-weight:600;">AI-assisted</span>
                       </div>
                       <button type="button" class="btn btn-sm btn-outline" id="runSlotSuggesterBtn" onclick="runSlotSuggester()" style="font-size:0.75rem;">
                         <i class="fas fa-search" style="margin-right:4px;"></i>Find Slot-Matched Teachers
@@ -954,7 +950,7 @@
                             <label for="newAssignment">New Assignment</label>
                         </div>
                     </div>
-                    <small id="migTypeAutoNote" style="display:block;margin-top:4px;font-size:0.75em;color:#6366f1;"></small>
+                    <small id="migTypeAutoNote" style="display:block;margin-top:4px;font-size:0.75em;color:#17171c;"></small>
                 </div>
                 </div>
               </div>
@@ -1075,7 +1071,7 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
                 <div style="background:#f8f9ff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.25rem;">
                   <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:0.6rem;font-weight:600;">
-                    <i class="fas fa-exchange-alt" style="margin-right:5px;color:#6366f1;"></i>Migration Frequency
+                    <i class="fas fa-exchange-alt" style="margin-right:5px;color:#17171c;"></i>Migration Frequency
                   </div>
                   <div style="display:flex;gap:1.5rem;">
                     <div style="text-align:center;">
@@ -1105,7 +1101,7 @@
                 </div>
                 <div style="background:#f8f9ff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.25rem;">
                   <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:0.6rem;font-weight:600;">
-                    <i class="fas fa-user-clock" style="margin-right:5px;color:#6366f1;"></i>New Teacher — Learner History
+                    <i class="fas fa-user-clock" style="margin-right:5px;color:#17171c;"></i>New Teacher — Learner History
                   </div>
                   <div id="mip_teacherHistoryContent">
                     <span style="color:#94a3b8;font-size:0.82rem;">Loading…</span>
@@ -1123,7 +1119,7 @@
               <div id="mip_learnerHistorySection" style="display:none;margin-top:1rem;background:#f8f9ff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.25rem;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
                   <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748b;font-weight:600;">
-                    <i class="fas fa-exchange-alt" style="margin-right:5px;color:#6366f1;"></i>Migration Tickets
+                    <i class="fas fa-exchange-alt" style="margin-right:5px;color:#17171c;"></i>Migration Tickets
                   </div>
                   <span id="mip_histEventCount" style="font-size:0.72rem;color:#64748b;font-weight:600;"></span>
                 </div>
@@ -1131,7 +1127,7 @@
                 <div id="mip_learnerSummaryText" style="font-size:0.78rem;color:#475569;margin-bottom:0.75rem;line-height:1.5;padding:0.5rem 0.75rem;background:#fff;border-radius:6px;border:1px solid #e2e8f0;"></div>
                 <!-- Filter tabs -->
                 <div id="mip_histFilterTabs" style="display:flex;gap:0.4rem;margin-bottom:0.75rem;flex-wrap:wrap;">
-                  <button type="button" class="mip-hist-tab mip-hist-tab-active" data-filter="all" onclick="mipFilterHistory('all')" style="font-size:0.72rem;padding:3px 10px;border-radius:20px;border:1px solid #6366f1;background:#6366f1;color:#fff;cursor:pointer;font-weight:600;">All</button>
+                  <button type="button" class="mip-hist-tab mip-hist-tab-active" data-filter="all" onclick="mipFilterHistory('all')" style="font-size:0.72rem;padding:3px 10px;border-radius:20px;border:1px solid #17171c;background:#17171c;color:#fff;cursor:pointer;font-weight:600;">All</button>
                   <button type="button" class="mip-hist-tab" data-filter="outbound" onclick="mipFilterHistory('outbound')" style="font-size:0.72rem;padding:3px 10px;border-radius:20px;border:1px solid #e2e8f0;background:#fff;color:#475569;cursor:pointer;">JetLearn Initiated</button>
                   <button type="button" class="mip-hist-tab" data-filter="inbound" onclick="mipFilterHistory('inbound')" style="font-size:0.72rem;padding:3px 10px;border-radius:20px;border:1px solid #e2e8f0;background:#fff;color:#475569;cursor:pointer;">Parent Requested</button>
                   <button type="button" class="mip-hist-tab" data-filter="completed" onclick="mipFilterHistory('completed')" style="font-size:0.72rem;padding:3px 10px;border-radius:20px;border:1px solid #e2e8f0;background:#fff;color:#475569;cursor:pointer;">Completed only</button>
@@ -1142,7 +1138,7 @@
               <!-- Future Courses & Teacher Upskilling -->
               <div id="mip_futureCoursesSection" style="display:none;margin-top:1rem;background:#f8f9ff;border:1px solid #e2e8f0;border-radius:10px;padding:1rem 1.25rem;">
                 <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin-bottom:0.75rem;font-weight:600;">
-                  <i class="fas fa-graduation-cap" style="margin-right:5px;color:#6366f1;"></i>Future Courses &amp; Teacher Upskilling
+                  <i class="fas fa-graduation-cap" style="margin-right:5px;color:#17171c;"></i>Future Courses &amp; Teacher Upskilling
                   <span style="margin-left:8px;font-size:0.65rem;color:#94a3b8;font-weight:400;text-transform:none;">Verify course assignments — confirm or override each course</span>
                 </div>
                 <div id="mip_futureCoursesContent">
@@ -1567,7 +1563,7 @@
         <!-- Scheduled Emails Tab -->
         <div id="scheduledTab" class="tab-content">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-            <h3 style="margin:0;font-size:1rem;font-weight:700;color:#1e293b;"><i class="fas fa-calendar-alt" style="color:#6366f1;margin-right:8px;"></i>Scheduled Emails</h3>
+            <h3 style="margin:0;font-size:1rem;font-weight:700;color:#1e293b;"><i class="fas fa-calendar-alt" style="color:#17171c;margin-right:8px;"></i>Scheduled Emails</h3>
             <button onclick="loadEmailQueueTab()" style="background:none;border:1px solid #e2e8f0;border-radius:7px;padding:5px 12px;font-size:0.8rem;color:#64748b;cursor:pointer;"><i class="fas fa-sync-alt"></i> Refresh</button>
           </div>
           <div id="emailQueueTableWrap">
@@ -1808,7 +1804,7 @@
 
           /* Profile header card */
           .tl-profile { background: var(--bg-card, #fff); border: 1px solid var(--border-color, #e8eaf0); border-radius: 14px; padding: 1.25rem 1.5rem; display: flex; gap: 1.25rem; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; }
-          .tl-avatar { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; font-weight: 700; color: #fff; flex-shrink: 0; }
+          .tl-avatar { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #17171c, #17171c); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; font-weight: 700; color: #fff; flex-shrink: 0; }
           .tl-profile-info { flex: 1; min-width: 200px; }
           .tl-profile-name { font-size: 1.15rem; font-weight: 700; color: var(--text-primary, #1a202c); margin-bottom: 3px; }
           .tl-profile-meta { font-size: 0.8rem; color: var(--text-muted, #718096); display: flex; flex-wrap: wrap; gap: 10px; }
@@ -1825,8 +1821,8 @@
           /* Filter tabs */
           .tl-filters { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center; }
           .tl-filter-btn { padding: 5px 14px; border-radius: 99px; border: 1px solid var(--border-color, #e2e8f0); background: transparent; font-size: 0.78rem; font-weight: 500; cursor: pointer; color: var(--text-muted, #718096); transition: all 0.15s; }
-          .tl-filter-btn.active { background: #6366f1; color: #fff; border-color: #6366f1; }
-          .tl-filter-btn:hover:not(.active) { border-color: #6366f1; color: #6366f1; }
+          .tl-filter-btn.active { background: #17171c; color: #fff; border-color: #17171c; }
+          .tl-filter-btn:hover:not(.active) { border-color: #17171c; color: #17171c; }
           .tl-filter-count { font-size: 0.78rem; color: var(--text-muted,#718096); margin-left: auto; }
 
           /* Timeline spine */
@@ -1871,7 +1867,7 @@
           .tl-empty i { font-size: 2.5rem; margin-bottom: 0.75rem; opacity: 0.3; display: block; }
           .tl-empty p { font-size: 0.9rem; margin: 0; }
 
-          .tl-summary-box { background: var(--bg-secondary,#f7f8fc); border-radius: 10px; padding: 12px 16px; font-size: 0.83rem; color: var(--text-secondary,#4a5568); line-height: 1.6; margin-bottom: 1.25rem; border-left: 3.5px solid #6366f1; }
+          .tl-summary-box { background: var(--bg-secondary,#f7f8fc); border-radius: 10px; padding: 12px 16px; font-size: 0.83rem; color: var(--text-secondary,#4a5568); line-height: 1.6; margin-bottom: 1.25rem; border-left: 3.5px solid #17171c; }
 
           /* HubSpot link button */
           .tl-hs-btn { font-size: 0.72rem; padding: 3px 9px; border-radius: 5px; border: 1px solid #ff7a59; color: #ff7a59; background: transparent; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
@@ -2257,7 +2253,7 @@
       <div id="tpHomePage" class="page-content" style="display: none;">
         <div class="header">
           <div>
-            <h1 class="page-title"><i class="fas fa-gauge" style="color:#6366f1;margin-right:8px;"></i>Dashboard</h1>
+            <h1 class="page-title"><i class="fas fa-gauge" style="color:#17171c;margin-right:8px;"></i>Dashboard</h1>
             <p class="tpw-sub" id="tphSub">Your teachers and your upskilling requirements at a glance.</p>
           </div>
           <div class="header-actions">
@@ -2272,7 +2268,7 @@
             <div class="tpw-top"><span class="tpw-teacher">Needs your attention</span><a href="#" onclick="tphGo('tpWorkspace');return false;" style="margin-left:auto;font-size:.8rem;">Open TP Workspace &rarr;</a></div>
             <div id="tphAttention" style="margin-top:10px;font-size:.86rem;"></div>
           </div>
-          <div class="tpw-card" style="border-left-color:#6366f1;">
+          <div class="tpw-card" style="border-left-color:#17171c;">
             <div class="tpw-top"><span class="tpw-teacher">Audit grades (last audit per teacher)</span></div>
             <div id="tphGrades" style="margin-top:12px;"></div>
           </div>
@@ -2297,14 +2293,14 @@
           .tpw-sub { color: var(--text-light); font-size: 0.85rem; margin: 2px 0 0; }
           .tpw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 1.25rem; }
           .tpw-stat { background: #fff; border: 1px solid #e5e7ef; border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
-          .tpw-stat:hover { box-shadow: 0 4px 14px rgba(99,102,241,.12); border-color: #c7d2fe; }
-          .tpw-stat.on { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99,102,241,.18); }
+          .tpw-stat:hover { box-shadow: 0 4px 14px rgba(23,23,28,.12); border-color: #dcdce2; }
+          .tpw-stat.on { border-color: #17171c; box-shadow: 0 0 0 2px rgba(23,23,28,.18); }
           .tpw-stat b { display: block; font-size: 1.6rem; line-height: 1.1; color: #111827; }
           .tpw-stat span { font-size: 0.74rem; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
           .tpw-stat.urgent b { color: #b91c1c; }
           .tpw-tabs { display: flex; gap: 6px; margin: 0 0 1rem; border-bottom: 1px solid #e5e7ef; }
           .tpw-tab { background: none; border: none; padding: 9px 14px; font-weight: 600; font-size: 0.88rem; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-          .tpw-tab.on { color: #4f46e5; border-bottom-color: #6366f1; }
+          .tpw-tab.on { color: #17171c; border-bottom-color: #17171c; }
           .tpw-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 1rem; }
           .tpw-toolbar input, .tpw-toolbar select { max-width: 240px; }
           .tpw-list { display: flex; flex-direction: column; gap: 12px; }
@@ -2316,7 +2312,7 @@
           .tpw-card.st-Verified { border-left-color: #10b981; }
           .tpw-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
           .tpw-teacher { font-weight: 700; font-size: 1rem; color: #111827; }
-          .tpw-course { font-weight: 600; color: #4338ca; }
+          .tpw-course { font-weight: 600; color: #17171c; }
           .tpw-chip { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #f1f5f9; color: #475569; white-space: nowrap; }
           .tpw-chip.fast { background: #fffbeb; color: #b45309; }
           .tpw-chip.up { background: #fef2f2; color: #b91c1c; }
@@ -2325,7 +2321,7 @@
           .tpw-status { margin-left: auto; }
           .tpw-meta { color: #6b7280; font-size: 0.8rem; margin: 6px 0 0; display: flex; gap: 14px; flex-wrap: wrap; }
           .tpw-bar { position: relative; height: 8px; background: #eef0f4; border-radius: 99px; margin: 10px 0 2px; max-width: 360px; }
-          .tpw-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: #6366f1; }
+          .tpw-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: #17171c; }
           .tpw-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #111827; opacity: .55; }
           .tpw-barlabel { font-size: 0.74rem; color: #6b7280; }
           .tpw-note { margin: 8px 0 0; font-size: 0.82rem; padding: 8px 10px; border-radius: 8px; background: #f8fafc; color: #374151; }
@@ -2334,8 +2330,8 @@
           .tpw-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
           .tpw-btn { border: 1px solid #d1d5db; background: #fff; color: #374151; border-radius: 8px; padding: 6px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
           .tpw-btn:hover { background: #f9fafb; }
-          .tpw-btn.go { background: #6366f1; border-color: #6366f1; color: #fff; }
-          .tpw-btn.go:hover { background: #4f46e5; }
+          .tpw-btn.go { background: #17171c; border-color: #17171c; color: #fff; }
+          .tpw-btn.go:hover { background: #17171c; }
           .tpw-btn.good { background: #10b981; border-color: #10b981; color: #fff; }
           .tpw-btn.warn { color: #b45309; border-color: #fcd34d; }
           .tpw-btn[disabled] { opacity: .55; cursor: default; }
@@ -2364,7 +2360,7 @@
         </style>
         <div class="header">
           <div>
-            <h1 class="page-title"><i class="fas fa-user-check" style="color:#6366f1;margin-right:8px;"></i>TP Workspace</h1>
+            <h1 class="page-title"><i class="fas fa-user-check" style="color:#17171c;margin-right:8px;"></i>TP Workspace</h1>
             <p class="tpw-sub" id="tpwSubtitle">Upskilling requirements for your teachers.</p>
           </div>
           <div class="header-actions">
@@ -2628,7 +2624,7 @@
             <button class="tab-button" data-tab="personaMatch">Persona & Replacement Engine</button>
             <button class="tab-button" data-tab="aiDashboard" id="aiDashboardTabBtn">
               <i class="fas fa-brain" style="margin-right:5px;"></i>AI Dashboard
-              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;margin-left:5px;vertical-align:middle;">AI</span>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#17171c,#17171c);color:#fff;margin-left:5px;vertical-align:middle;">AI</span>
             </button>
             <button class="tab-button" data-tab="tpDashboard" id="tpDashboardTabBtn">
               <i class="fas fa-user-tie" style="margin-right:5px;"></i>TP Dashboard
@@ -2656,9 +2652,9 @@
                 <!-- Manager Contact Row -->
                 <div class="dashboard-grid" style="margin-bottom: 1.5rem; grid-template-columns: repeat(3, 1fr);">
                   <div class="main-metric-card" style="align-items:flex-start;">
-                    <h3 class="main-metric-title" style="text-align:left;width:100%;"><i class="fas fa-user-tie" style="color:#6366f1;margin-right:6px;"></i>TP Manager</h3>
+                    <h3 class="main-metric-title" style="text-align:left;width:100%;"><i class="fas fa-user-tie" style="color:#17171c;margin-right:6px;"></i>TP Manager</h3>
                     <p class="main-metric-value" id="loadDisplayTPManager" style="font-size:1rem;text-align:left;width:100%;margin:4px 0 2px;">-</p>
-                    <a id="loadDisplayTPManagerEmail" href="#" style="font-size:0.75rem;color:#6366f1;text-decoration:none;display:none;" onclick="return false;"></a>
+                    <a id="loadDisplayTPManagerEmail" href="#" style="font-size:0.75rem;color:#17171c;text-decoration:none;display:none;" onclick="return false;"></a>
                   </div>
                   <div class="main-metric-card" style="align-items:flex-start;">
                     <h3 class="main-metric-title" style="text-align:left;width:100%;"><i class="fas fa-user-check" style="color:#10b981;margin-right:6px;"></i>CLS Manager</h3>
@@ -2775,7 +2771,7 @@
             <!-- KPI Row -->
             <div class="ai-kpi-row" style="margin-bottom:1.25rem;">
               <div class="ai-kpi-card">
-                <div class="ai-kpi-icon" style="background:rgba(99,102,241,0.10);color:#818cf8;"><i class="fas fa-users"></i></div>
+                <div class="ai-kpi-icon" style="background:rgba(23,23,28,0.10);color:#4d4d57;"><i class="fas fa-users"></i></div>
                 <div class="ai-kpi-body"><div class="ai-kpi-value" id="aiTabKpiTeachers">—</div><div class="ai-kpi-label">Active Teachers</div></div>
                 <div class="ai-kpi-trend up"><i class="fas fa-circle" style="font-size:6px;"></i> Live</div>
               </div>
@@ -2795,7 +2791,7 @@
                 <div class="ai-kpi-trend neutral"><i class="fas fa-circle" style="font-size:6px;"></i> Watch</div>
               </div>
               <div class="ai-kpi-card">
-                <div class="ai-kpi-icon" style="background:rgba(99,102,241,0.10);color:#818cf8;"><i class="fas fa-chart-line"></i></div>
+                <div class="ai-kpi-icon" style="background:rgba(23,23,28,0.10);color:#4d4d57;"><i class="fas fa-chart-line"></i></div>
                 <div class="ai-kpi-body"><div class="ai-kpi-value" id="aiTabKpiAvg">—</div><div class="ai-kpi-label">Avg Load</div></div>
                 <div class="ai-kpi-trend neutral"><i class="fas fa-circle" style="font-size:6px;"></i> Avg</div>
               </div>
@@ -2891,7 +2887,7 @@
 
             <!-- Grade Legend -->
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:1rem;padding:8px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.75rem;">
-              <span style="font-weight:600;color:var(--dark);margin-right:4px;"><i class="fas fa-info-circle" style="color:#6366f1;margin-right:4px;"></i>Grade Scale (out of 80):</span>
+              <span style="font-weight:600;color:var(--dark);margin-right:4px;"><i class="fas fa-info-circle" style="color:#17171c;margin-right:4px;"></i>Grade Scale (out of 80):</span>
               <span style="background:#dcfce7;color:#16a34a;font-weight:700;padding:2px 10px;border-radius:99px;">A &nbsp;≥ 65</span>
               <span style="background:#dbeafe;color:#2563eb;font-weight:700;padding:2px 10px;border-radius:99px;">B &nbsp;50 – 64</span>
               <span style="background:#fef3c7;color:#d97706;font-weight:700;padding:2px 10px;border-radius:99px;">C &nbsp;35 – 49</span>
@@ -3047,7 +3043,7 @@
         <div class="header">
           <div>
             <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;">
-              <i class="fas fa-route" style="color:#6366f1;font-size:1.4rem;"></i> Learner Ops
+              <i class="fas fa-route" style="color:#17171c;font-size:1.4rem;"></i> Learner Ops
             </h1>
             <p style="color:var(--text-muted);margin:0.25rem 0 0;font-size:0.875rem;">Learner-lifecycle visibility — new onboarding, migration activity, pause &amp; retention.</p>
           </div>
@@ -3064,7 +3060,7 @@
           </button>
           <button id="lopsTabMigration" onclick="switchLopsTab('lopsMigration')" class="btn btn-sm"
             style="border-radius:7px;padding:6px 18px;font-size:0.82rem;font-weight:600;background:transparent;color:#64748b;border:none;">
-            <i class="fas fa-exchange-alt" style="margin-right:5px;color:#6366f1;"></i>Migration Activity
+            <i class="fas fa-exchange-alt" style="margin-right:5px;color:#17171c;"></i>Migration Activity
           </button>
           <button id="lopsTabPause" onclick="switchLopsTab('lopsPause')" class="btn btn-sm"
             style="border-radius:7px;padding:6px 18px;font-size:0.82rem;font-weight:600;background:transparent;color:#64748b;border:none;">
@@ -3076,7 +3072,7 @@
         <!-- TAB: New Learner Onboarding -->
         <div id="lopsOnboarding" class="lops-tab-content">
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1rem;margin-bottom:1.25rem;">
-            <div class="main-metric-card"><h3 class="main-metric-title">Total (30d)</h3><p class="main-metric-value" id="lopsObTotal" style="color:#6366f1;">—</p></div>
+            <div class="main-metric-card"><h3 class="main-metric-title">Total (30d)</h3><p class="main-metric-value" id="lopsObTotal" style="color:#17171c;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">Payment Received</h3><p class="main-metric-value" id="lopsObPaid" style="color:#0891b2;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">Onboarded</h3><p class="main-metric-value" id="lopsObOnboarded" style="color:#10b981;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">Welcome Sent</h3><p class="main-metric-value" id="lopsObWati" style="color:#16a34a;">—</p></div>
@@ -3109,11 +3105,11 @@
                 <span style="font-size:0.78rem;font-weight:700;color:#1e293b;letter-spacing:0.02em;text-transform:uppercase;">Migration Automation</span>
                 <span id="migAutoLastRun" style="font-size:0.7rem;color:#94a3b8;margin-left:0.5rem;"></span>
               </div>
-              <button onclick="_lopsLoadAutoStats()" style="border:none;background:none;cursor:pointer;color:#6366f1;font-size:0.75rem;font-weight:600;padding:2px 8px;border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='#f0f0ff'" onmouseout="this.style.background='none'"><i class="fas fa-sync-alt" style="margin-right:4px;"></i>Refresh</button>
+              <button onclick="_lopsLoadAutoStats()" style="border:none;background:none;cursor:pointer;color:#17171c;font-size:0.75rem;font-weight:600;padding:2px 8px;border-radius:6px;transition:background 0.15s;" onmouseover="this.style.background='#f0f0ff'" onmouseout="this.style.background='none'"><i class="fas fa-sync-alt" style="margin-right:4px;"></i>Refresh</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.75rem;">
               <div style="background:#fff;border-radius:10px;padding:0.75rem 1rem;border:1px solid #e2e8f0;text-align:center;">
-                <div style="font-size:1.6rem;font-weight:700;color:#6366f1;" id="migAutoStatExec">—</div>
+                <div style="font-size:1.6rem;font-weight:700;color:#17171c;" id="migAutoStatExec">—</div>
                 <div style="font-size:0.7rem;font-weight:600;color:#64748b;margin-top:2px;">Auto-Executed</div>
               </div>
               <div style="background:#fff;border-radius:10px;padding:0.75rem 1rem;border:1px solid #e2e8f0;text-align:center;">
@@ -3136,7 +3132,7 @@
             </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem;">
-            <div class="main-metric-card"><h3 class="main-metric-title">Total (30d)</h3><p class="main-metric-value" id="lopsMigTotal" style="color:#6366f1;">—</p></div>
+            <div class="main-metric-card"><h3 class="main-metric-title">Total (30d)</h3><p class="main-metric-value" id="lopsMigTotal" style="color:#17171c;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">Completed</h3><p class="main-metric-value" id="lopsMigCompleted" style="color:#10b981;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">In Progress</h3><p class="main-metric-value" id="lopsMigPending" style="color:#f59e0b;">—</p></div>
             <div class="main-metric-card"><h3 class="main-metric-title">Stuck 7d+</h3><p class="main-metric-value" id="lopsMigStuck" style="color:#dc2626;">—</p></div>
@@ -3179,7 +3175,7 @@
       <div id="healthPage" class="page-content" style="display: none;">
         <div class="header">
           <div>
-            <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-heartbeat" style="color:#6366f1;font-size:1.4rem;"></i> System Health</h1>
+            <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-heartbeat" style="color:#17171c;font-size:1.4rem;"></i> System Health</h1>
             <p style="color:var(--text-muted);margin:0.25rem 0 0;font-size:0.875rem;">Real-time monitoring of infrastructure and API integrations.</p>
           </div>
           <div class="header-actions">
@@ -3220,7 +3216,7 @@
             <span id="healthSheetsStatus" style="font-size:0.68rem;font-weight:700;color:#10b981;background:#f0fdf4;padding:3px 9px;border-radius:20px;white-space:nowrap;">HEALTHY</span>
           </div>
           <div style="background:#fff;border-radius:16px;padding:1.25rem 1.5rem;display:flex;align-items:center;gap:1rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
-            <div style="width:42px;height:42px;background:#f5f3ff;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <div style="width:42px;height:42px;background:#f6f6f8;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               <i class="fab fa-whatsapp" style="color:#25d366;font-size:1.1rem;"></i>
             </div>
             <div style="flex:1;min-width:0;">
@@ -3246,7 +3242,7 @@
           <!-- Integration Status -->
           <div style="background:#fff;border-radius:16px;padding:1.5rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
             <h3 style="font-size:1rem;font-weight:700;margin:0 0 1.25rem;display:flex;align-items:center;gap:0.5rem;color:#1e293b;">
-              <i class="fas fa-server" style="color:#6366f1;font-size:0.9rem;"></i> Integration Status
+              <i class="fas fa-server" style="color:#17171c;font-size:0.9rem;"></i> Integration Status
             </h3>
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;padding:0.85rem 0;border-bottom:1px solid #f1f5f9;">
@@ -3312,7 +3308,7 @@
           <!-- Resource Usage -->
           <div style="background:#fff;border-radius:16px;padding:1.5rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
             <h3 style="font-size:1rem;font-weight:700;margin:0 0 1.5rem;display:flex;align-items:center;gap:0.5rem;color:#1e293b;">
-              <i class="fas fa-tachometer-alt" style="color:#6366f1;font-size:0.9rem;"></i> Resource Usage
+              <i class="fas fa-tachometer-alt" style="color:#17171c;font-size:0.9rem;"></i> Resource Usage
             </h3>
             <div style="display:flex;flex-direction:column;gap:1.5rem;">
               <div>
@@ -3367,7 +3363,7 @@
         <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:1.5rem;margin-top:1.5rem;">
           <div style="background:#fff;border-radius:16px;padding:1.5rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
             <h3 style="font-size:1rem;font-weight:700;margin:0 0 0.5rem;display:flex;align-items:center;gap:0.5rem;color:#1e293b;">
-              <i class="fas fa-chart-line" style="color:#6366f1;font-size:0.9rem;"></i> Today's API Usage
+              <i class="fas fa-chart-line" style="color:#17171c;font-size:0.9rem;"></i> Today's API Usage
             </h3>
             <p style="margin:0 0 1rem;font-size:0.8rem;color:#64748b;">Calls are grouped by backend function so you can see which flow is using HubSpot and where failures started.</p>
             <div id="apiUsageSummary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:1rem;"></div>
@@ -3400,6 +3396,7 @@
             <button class="tab-button" data-tab="jetGuideSettings">JetGuides</button>
             <button class="tab-button" data-tab="tpManagersSettings">Team (TP &amp; CLS)</button>
             <button class="tab-button" data-tab="usageSettings">Usage</button>
+            <button class="tab-button" data-tab="emailSenders">Email senders</button>
             <button class="tab-button" data-tab="systemMaintenance">Maintenance</button>
         </div>
 
@@ -3441,6 +3438,12 @@
         <!-- TP Managers Tab (same idea as JetGuides: who is in the system, their email / HubSpot ID, access, logins) -->
         <div id="tpManagersSettingsTab" class="tab-content">
           <div id="tpManagersSettingsBox" style="padding:4px 0;"></div>
+        </div>
+
+        <!-- Email senders: which address each service sends from -->
+        <div id="emailSendersTab" class="tab-content">
+          <div class="audit-header" style="margin-bottom:10px;"><h2 class="chart-title">Email senders</h2><div class="header-actions"><button class="btn btn-outline" onclick="loadEmailSenders()"><i class="fas fa-sync-alt"></i> Re-check</button></div></div>
+          <div id="emailSendersBox" style="padding:4px 0;"></div>
         </div>
 
         <!-- Usage Tab: who uses the tool -->
@@ -3589,7 +3592,7 @@
     <div class="header">
       <div>
         <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;">
-          <i class="fas fa-exchange-alt" style="color:#6366f1;font-size:1.3rem;"></i>
+          <i class="fas fa-exchange-alt" style="color:#17171c;font-size:1.3rem;"></i>
           Learner Migration Center
         </h1>
         <p style="color:var(--text-muted);margin:0.2rem 0 0;font-size:0.85rem;">
@@ -3614,7 +3617,7 @@
       <div class="kpi-card-v2">
         <div class="kpi-header">
           <span class="kpi-title">Total Migrations</span>
-          <span class="kpi-badge" style="background:#ede9fe;color:#5b21b6;">All</span>
+          <span class="kpi-badge" style="background:#ececf0;color:#17171c;">All</span>
         </div>
         <div class="kpi-main"><span class="kpi-value" id="mcKpiTotal">—</span></div>
         <div class="kpi-footer">Last 100 loaded</div>
@@ -3640,7 +3643,7 @@
           <span class="kpi-title">Success Rate</span>
           <span class="kpi-badge" style="background:#e0f2fe;color:#0369a1;">Rate</span>
         </div>
-        <div class="kpi-main"><span class="kpi-value" id="mcKpiRate" style="color:#6366f1;">—</span></div>
+        <div class="kpi-main"><span class="kpi-value" id="mcKpiRate" style="color:#17171c;">—</span></div>
         <div class="kpi-footer">Completed / Total</div>
       </div>
     </div>
@@ -3652,7 +3655,7 @@
       <div class="audit-log-container">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
           <h3 class="dashboard-section-title" style="margin:0;">
-            <i class="fas fa-list" style="color:#6366f1;margin-right:8px;"></i>Migration Registry
+            <i class="fas fa-list" style="color:#17171c;margin-right:8px;"></i>Migration Registry
           </h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <input type="text" id="mcSearch" class="form-control"
@@ -3706,13 +3709,13 @@
       <div style="display:flex;flex-direction:column;gap:1.25rem;">
 
         <!-- AI Insights -->
-        <div style="background:linear-gradient(135deg,#1e1b4b,#312e6b);border-radius:16px;padding:1.5rem;color:#fff;border:1px solid rgba(129,140,248,0.3);">
+        <div style="background:#17171c;border-radius:16px;padding:1.5rem;color:#fff;border:1px solid rgba(23,23,28,0.3);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <i class="fas fa-brain" style="color:#c4b5fd;font-size:1.1rem;"></i>
+              <i class="fas fa-brain" style="color:#b9b9c2;font-size:1.1rem;"></i>
               <span style="font-weight:700;font-size:0.95rem;">AI Insights</span>
             </div>
-            <span style="font-size:0.65rem;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;padding:2px 8px;border-radius:99px;font-weight:700;">AI</span>
+            <span style="font-size:0.65rem;background:linear-gradient(135deg,#17171c,#17171c);color:#fff;padding:2px 8px;border-radius:99px;font-weight:700;">AI</span>
           </div>
           <div id="mcAiInsightsContent">
             <div style="color:rgba(196,181,253,0.6);font-size:0.82rem;text-align:center;padding:1.5rem 0;">
@@ -3735,12 +3738,12 @@
               <span id="mcLoadValue" style="font-weight:700;color:#60a5fa;">—</span>
             </div>
             <div style="background:rgba(255,255,255,0.1);border-radius:99px;height:8px;">
-              <div id="mcLoadBarFill" style="background:linear-gradient(90deg,#6366f1,#8b5cf6);height:8px;border-radius:99px;width:0%;transition:width .6s ease;"></div>
+              <div id="mcLoadBarFill" style="background:linear-gradient(90deg,#17171c,#17171c);height:8px;border-radius:99px;width:0%;transition:width .6s ease;"></div>
             </div>
           </div>
           <button id="mcRunAnalysisBtn" onclick="runMigrationAiAnalysis()"
-            style="width:100%;background:none;border:1px solid rgba(129,140,248,0.4);color:#c4b5fd;font-size:0.8rem;padding:8px;border-radius:8px;cursor:pointer;margin-top:4px;transition:background .15s;"
-            onmouseover="this.style.background='rgba(99,102,241,0.2)'" onmouseout="this.style.background='none'">
+            style="width:100%;background:none;border:1px solid rgba(23,23,28,0.4);color:#b9b9c2;font-size:0.8rem;padding:8px;border-radius:8px;cursor:pointer;margin-top:4px;transition:background .15s;"
+            onmouseover="this.style.background='rgba(23,23,28,0.2)'" onmouseout="this.style.background='none'">
             <i class="fas fa-play-circle" style="margin-right:6px;"></i>Run Analysis
           </button>
         </div>
@@ -3748,7 +3751,7 @@
         <!-- Quick Resources -->
         <div class="audit-log-container" style="padding:1.25rem;">
           <h3 class="dashboard-section-title" style="margin:0 0 1rem;font-size:0.95rem;">
-            <i class="fas fa-link" style="color:#6366f1;margin-right:6px;"></i>Quick Resources
+            <i class="fas fa-link" style="color:#17171c;margin-right:6px;"></i>Quick Resources
           </h3>
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div class="action-card info" style="padding:0.75rem 1rem;cursor:pointer;" onclick="openStuckMigrationsModal()">
@@ -3759,8 +3762,8 @@
               <div class="action-card-icon"><i class="fas fa-user-check"></i></div>
               <div><div class="action-card-title">Teacher Finder</div><div class="action-card-subtitle">Persona &amp; slot engine</div></div>
             </div>
-            <div class="action-card" style="padding:0.75rem 1rem;cursor:pointer;border-left-color:#6366f1;" onclick="switchPage('historyPage')">
-              <div class="action-card-icon" style="background:rgba(99,102,241,0.1);color:#6366f1;"><i class="fas fa-user-clock"></i></div>
+            <div class="action-card" style="padding:0.75rem 1rem;cursor:pointer;border-left-color:#17171c;" onclick="switchPage('historyPage')">
+              <div class="action-card-icon" style="background:rgba(23,23,28,0.1);color:#17171c;"><i class="fas fa-user-clock"></i></div>
               <div><div class="action-card-title">Learner History</div><div class="action-card-subtitle">Per-learner migration timeline</div></div>
             </div>
             <div class="action-card risk" style="padding:0.75rem 1rem;cursor:pointer;" onclick="switchPage('communicationPage')">
@@ -3835,7 +3838,7 @@
       <div class="modal-header" style="flex-direction:column;align-items:flex-start;gap:0.75rem;">
         <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
           <h3 class="modal-title">
-            <i class="fas fa-exchange-alt" style="color:#6366f1;margin-right:8px;"></i>New Migration
+            <i class="fas fa-exchange-alt" style="color:#17171c;margin-right:8px;"></i>New Migration
           </h3>
           <button class="modal-close" onclick="closeNewMigrationWizard()">×</button>
         </div>
@@ -3966,7 +3969,7 @@
     <!-- Header -->
     <div class="header">
       <div>
-        <h1 class="page-title"><i class="fas fa-route" style="color:#6366f1;margin-right:8px;"></i>Course Planner</h1>
+        <h1 class="page-title"><i class="fas fa-route" style="color:#17171c;margin-right:8px;"></i>Course Planner</h1>
         <p class="page-subtitle">Track learner course completion timelines · Identify CCTC migrations · Pre-match teachers</p>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -3993,9 +3996,9 @@
         <div class="kpi-value" id="cpKpiMigrations" style="color:#d97706;">—</div>
         <div class="kpi-sub">teacher not ready for next</div>
       </div>
-      <div class="kpi-card-v2" style="border-left:4px solid #8b5cf6;">
+      <div class="kpi-card-v2" style="border-left:4px solid #17171c;">
         <div class="kpi-label">Roadmap Gaps</div>
-        <div class="kpi-value" id="cpKpiGaps" style="color:#7c3aed;">—</div>
+        <div class="kpi-value" id="cpKpiGaps" style="color:#17171c;">—</div>
         <div class="kpi-sub">teachers missing next course</div>
       </div>
     </div>
@@ -4049,7 +4052,7 @@
     <div style="margin-top:2.5rem;border-top:2px solid #f1f5f9;padding-top:1.5rem;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;">
-          <h3 style="font-size:0.9rem;font-weight:700;color:#1e293b;margin:0;"><i class="fas fa-clipboard-check" style="color:#6366f1;margin-right:6px;"></i>CLS Approval Queue</h3>
+          <h3 style="font-size:0.9rem;font-weight:700;color:#1e293b;margin:0;"><i class="fas fa-clipboard-check" style="color:#17171c;margin-right:6px;"></i>CLS Approval Queue</h3>
           <span id="clsQueuePendingBadge" style="display:none;font-size:0.68rem;font-weight:700;background:#f59e0b;color:#fff;padding:1px 7px;border-radius:20px;">0</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -4078,7 +4081,7 @@
   <div class="modal-overlay" id="cpMigrationModal" style="display:none;">
     <div class="modal" style="max-width:540px;width:95%;">
       <div class="modal-header">
-        <h3 class="modal-title"><i class="fas fa-exchange-alt" style="color:#6366f1;margin-right:8px;"></i>Trigger Smart Migration</h3>
+        <h3 class="modal-title"><i class="fas fa-exchange-alt" style="color:#17171c;margin-right:8px;"></i>Trigger Smart Migration</h3>
         <button class="modal-close" onclick="closeCPMigrationModal()">×</button>
       </div>
       <div class="modal-body" id="cpMigrationModalBody" style="padding:1.2rem;">
@@ -4086,7 +4089,7 @@
       </div>
       <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:10px;padding:1rem 1.2rem;">
         <button class="btn btn-secondary" onclick="closeCPMigrationModal()">Cancel</button>
-        <button class="btn btn-primary" id="cpMigrationConfirmBtn" onclick="confirmCPMigration()" style="display:none;background:linear-gradient(135deg,#6366f1,#8b5cf6);">Create HubSpot Ticket →</button>
+        <button class="btn btn-primary" id="cpMigrationConfirmBtn" onclick="confirmCPMigration()" style="display:none;background:linear-gradient(135deg,#17171c,#17171c);">Create HubSpot Ticket →</button>
       </div>
     </div>
   </div>
@@ -4118,7 +4121,7 @@
         <span id="ktAskAddrBadge" class="badge" style="display:none;background:#0d9488;color:#fff;margin-left:4px;">0</span>
       </button>
       <button id="ktTabPWB" onclick="ktSwitchTab('pwb')" class="btn btn-sm" style="border-radius:7px;padding:6px 18px;font-size:0.8rem;font-weight:600;background:transparent;color:#64748b;border:none;">
-        <i class="fas fa-shopping-cart" style="margin-right:5px;color:#8b5cf6;"></i>Parent Will Buy
+        <i class="fas fa-shopping-cart" style="margin-right:5px;color:#17171c;"></i>Parent Will Buy
       </button>
       <button id="ktTabPivot" onclick="ktSwitchTab('pivot')" class="btn btn-sm" style="border-radius:7px;padding:6px 18px;font-size:0.8rem;font-weight:600;background:transparent;color:#64748b;border:none;">
         <i class="fas fa-chart-bar" style="margin-right:5px;color:#0ea5e9;"></i>Pivot Report
@@ -4150,18 +4153,18 @@
         <div class="kpi-value" id="ktKpiNotReceived" style="color:#ef4444;">—</div>
         <div class="kpi-sub">parent replied not received</div>
       </div>
-      <div class="kpi-card-v2" style="border-left:4px solid #6366f1;">
+      <div class="kpi-card-v2" style="border-left:4px solid #17171c;">
         <div class="kpi-label">Overdue (No Follow-up)</div>
-        <div class="kpi-value" id="ktKpiOverdue" style="color:#6366f1;">—</div>
+        <div class="kpi-value" id="ktKpiOverdue" style="color:#17171c;">—</div>
         <div class="kpi-sub">ETA passed, no follow-up sent</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #dc2626;">
-        <div class="kpi-label">🚨 Escalated</div>
+        <div class="kpi-label">Escalated</div>
         <div class="kpi-value" id="ktKpiEscalated" style="color:#dc2626;">—</div>
         <div class="kpi-sub">2nd reminder sent, no reply</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #0891b2;">
-        <div class="kpi-label">⏱ Avg Time to Deliver</div>
+        <div class="kpi-label">Avg Time to Deliver</div>
         <div class="kpi-value" id="ktKpiAvgDeliverDays" style="color:#0891b2;">—</div>
         <div class="kpi-sub">order → delivery, avg days</div>
       </div>
@@ -4175,17 +4178,17 @@
         <div class="kpi-sub">not yet order-placed</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #d97706;">
-        <div class="kpi-label">⏳ Awaiting Reply</div>
+        <div class="kpi-label">Awaiting Reply</div>
         <div class="kpi-value" id="ktAaKpiAwaiting" style="color:#d97706;">—</div>
         <div class="kpi-sub">requested, no reply yet</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #0d9488;">
-        <div class="kpi-label">📬 Address Received</div>
+        <div class="kpi-label">Address Received</div>
         <div class="kpi-value" id="ktAaKpiReceived" style="color:#0d9488;">—</div>
         <div class="kpi-sub">ready to order</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #dc2626;">
-        <div class="kpi-label">📞 Needs Your Call</div>
+        <div class="kpi-label">Needs Your Call</div>
         <div class="kpi-value" id="ktAaKpiNeedsCall" style="color:#dc2626;">—</div>
         <div class="kpi-sub">no reply after nudges</div>
       </div>
@@ -4199,7 +4202,7 @@
         <div class="kpi-sub">parent will buy</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #0891b2;">
-        <div class="kpi-label">⏱ Avg Response Time</div>
+        <div class="kpi-label">Avg Response Time</div>
         <div class="kpi-value" id="pwbKpiAvgResponseDays" style="color:#0891b2;">—</div>
         <div class="kpi-sub">first message → parent reply, avg days</div>
       </div>
@@ -4213,9 +4216,9 @@
         <div class="kpi-value" id="pwbKpiInProgress" style="color:#d97706;">—</div>
         <div class="kpi-sub">FUPs ongoing</div>
       </div>
-      <div class="kpi-card-v2" style="border-left:4px solid #6366f1;">
+      <div class="kpi-card-v2" style="border-left:4px solid #17171c;">
         <div class="kpi-label">No Response</div>
-        <div class="kpi-value" id="pwbKpiNoResponse" style="color:#6366f1;">—</div>
+        <div class="kpi-value" id="pwbKpiNoResponse" style="color:#17171c;">—</div>
         <div class="kpi-sub">final FUP sent, no reply yet</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #dc2626;">
@@ -4275,29 +4278,9 @@
         <input type="text" id="ktSearch" class="form-control" placeholder="Search learner or JLID…" style="flex:1 1 180px;min-width:150px;height:36px;padding:4px 10px;font-size:0.8rem;" oninput="renderKitTrackingTable()">
         <span id="ktResultCount" style="font-size:0.75rem;color:#94a3b8;white-space:nowrap;"></span>
       </div>
-      <div style="overflow-x:auto;border-radius:12px;border:1px solid #e2e8f0;background:#fff;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
-          <thead>
-            <tr style="background:#f8fafc;border-bottom:1px solid #e2e8f0;">
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">#</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Learner</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Kit</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Month</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">ETA</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Delivery Date</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Time Taken</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Follow-up</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Parent Response</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Address</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Status</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">Actions</th>
-              <th style="padding:10px 14px;text-align:left;font-weight:600;color:#64748b;white-space:nowrap;">HS Deal</th>
-            </tr>
-          </thead>
-          <tbody id="ktTableBody">
-            <tr><td colspan="12" style="padding:3rem;text-align:center;color:#94a3b8;"><i class="fas fa-spinner fa-spin" style="font-size:1.5rem;display:block;margin-bottom:0.75rem;"></i>Loading kit tracking data…</td></tr>
-          </tbody>
-        </table>
+      <div class="kq">
+        <div id="ktTableBody" class="kq-list"><div class="mq-empty"><i class="fas fa-spinner fa-spin"></i> Loading kits…</div></div>
+        <div id="ktDetail" class="mq-detail kq-detail"><div class="mq-empty">Select a kit to see the details.</div></div>
       </div>
     </div>
 
@@ -4458,9 +4441,9 @@
         <div class="kpi-value" id="gcKpiReferral" style="color:#f43f5e;">—</div>
         <div class="kpi-sub">referral conversions</div>
       </div>
-      <div class="kpi-card-v2" style="border-left:4px solid #8b5cf6;">
+      <div class="kpi-card-v2" style="border-left:4px solid #17171c;">
         <div class="kpi-label">Sales Pitch</div>
-        <div class="kpi-value" id="gcKpiSales" style="color:#8b5cf6;">—</div>
+        <div class="kpi-value" id="gcKpiSales" style="color:#17171c;">—</div>
         <div class="kpi-sub">sales incentive cards</div>
       </div>
       <div class="kpi-card-v2" style="border-left:4px solid #f59e0b;">
@@ -4531,7 +4514,7 @@
     <!-- Header -->
     <div class="header">
       <div>
-        <h1 class="page-title"><i class="fas fa-bolt" style="color:#6366f1;margin-right:8px;"></i>Operations</h1>
+        <h1 class="page-title"><i class="fas fa-bolt" style="color:#17171c;margin-right:8px;"></i>Operations</h1>
         <p class="page-subtitle">Kit orders · Scratch credentials · HubSpot task queue</p>
       </div>
     </div>
@@ -4548,7 +4531,7 @@
       </button>
       <button id="opsTabTaskQueue" onclick="switchOpsTab('opsTaskQueue')" class="btn btn-sm"
         style="border-radius:7px;padding:6px 18px;font-size:0.82rem;font-weight:600;background:transparent;color:#64748b;border:none;">
-        <i class="fas fa-tasks" style="margin-right:5px;color:#6366f1;"></i>Task Queue
+        <i class="fas fa-tasks" style="margin-right:5px;color:#17171c;"></i>Task Queue
         <span id="opsTaskBadge" style="display:none;background:#ef4444;color:#fff;border-radius:10px;padding:0.1rem 0.4rem;font-size:0.7rem;margin-left:4px;">0</span>
       </button>
       <button id="opsTabOnboarding" onclick="switchOpsTab('opsOnboarding')" class="btn btn-sm"
@@ -4558,7 +4541,7 @@
       </button>
       <button id="opsTabPracticeDoc" onclick="switchOpsTab('opsPracticeDoc')" class="btn btn-sm"
         style="border-radius:7px;padding:6px 18px;font-size:0.82rem;font-weight:600;background:transparent;color:#64748b;border:none;">
-        <i class="fas fa-file-alt" style="margin-right:5px;color:#8b5cf6;"></i>Practice Doc
+        <i class="fas fa-file-alt" style="margin-right:5px;color:#17171c;"></i>Practice Doc
       </button>
     </div>
 
@@ -4634,7 +4617,7 @@
 
             <div id="credRegisterPrompt" style="display:none;margin-bottom:0.75rem;">
               <a href="https://scratch.mit.edu/join" target="_blank"
-                 style="display:flex;align-items:center;justify-content:center;gap:0.5rem;padding:0.7rem;background:#6366f1;border-radius:8px;font-size:0.84rem;font-weight:600;color:#fff;text-decoration:none;">
+                 style="display:flex;align-items:center;justify-content:center;gap:0.5rem;padding:0.7rem;background:#17171c;border-radius:8px;font-size:0.84rem;font-weight:600;color:#fff;text-decoration:none;">
                 <i class="fas fa-external-link-alt"></i>
                 Register <strong id="credUsernameDisplay" style="font-family:monospace;margin-left:4px;"></strong> on Scratch
               </a>
@@ -4659,7 +4642,7 @@
               <div class="card" style="padding:1.25rem;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
                   <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;">Upcoming Sessions</div>
-                  <span id="credSessionCount" style="background:#ede9fe;color:#5b21b6;font-weight:800;font-size:0.85rem;padding:3px 12px;border-radius:99px;"></span>
+                  <span id="credSessionCount" style="background:#ececf0;color:#17171c;font-weight:800;font-size:0.85rem;padding:3px 12px;border-radius:99px;"></span>
                 </div>
                 <div id="credLastSession" style="font-size:0.75rem;color:#64748b;margin-bottom:0.9rem;"></div>
                 <div id="credSessionList" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
@@ -4740,7 +4723,7 @@
         <div style="font-size:0.78rem;color:#64748b;margin-top:2px;margin-bottom:14px;">Enter a learner ID. The practice document is found if it exists (HubSpot deal link, or the practice-doc folder in Drive) and created if it does not.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <input type="text" id="pdJlid" class="form-control" placeholder="Learner ID, e.g. JL39611449152C2" style="flex:1;min-width:240px;max-width:380px;" onkeydown="if(event.key==='Enter'){pdFindOrCreate();}">
-          <button type="button" id="pdGoBtn" class="btn btn-sm" onclick="pdFindOrCreate()" style="background:#6366f1;color:#fff;border:none;white-space:nowrap;"><i class="fas fa-search"></i> Find or create</button>
+          <button type="button" id="pdGoBtn" class="btn btn-sm" onclick="pdFindOrCreate()" style="background:#17171c;color:#fff;border:none;white-space:nowrap;"><i class="fas fa-search"></i> Find or create</button>
         </div>
         <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:0.8rem;color:#475569;">
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="pdCreate" checked> Create it if it does not exist</label>
@@ -4800,7 +4783,7 @@
     <div style="padding:1rem 1.25rem 0.75rem;border-bottom:1px solid #e2e8f0;flex-shrink:0;">
       <div style="display:flex;align-items:flex-start;gap:0.75rem;">
         <div style="flex:1;min-width:0;">
-          <div id="tpTaskType" style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#6366f1;margin-bottom:0.25rem;"></div>
+          <div id="tpTaskType" style="font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#17171c;margin-bottom:0.25rem;"></div>
           <div id="tpSubject" style="font-size:1rem;font-weight:700;color:#0f172a;line-height:1.4;"></div>
         </div>
         <button onclick="closeTaskPanel()" style="background:none;border:none;color:#94a3b8;font-size:1.1rem;cursor:pointer;padding:4px;flex-shrink:0;">
@@ -4811,7 +4794,7 @@
       <div style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;align-items:center;">
         <span id="tpStatusBadge" style="font-size:0.72rem;font-weight:600;border-radius:20px;padding:3px 10px;"></span>
         <span id="tpPriorityBadge" style="font-size:0.72rem;font-weight:600;border-radius:20px;padding:3px 10px;background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;"></span>
-        <span id="tpJlidChip" style="display:none;font-size:0.72rem;font-weight:700;background:#ede9fe;color:#6d28d9;border-radius:4px;padding:3px 8px;"></span>
+        <span id="tpJlidChip" style="display:none;font-size:0.72rem;font-weight:700;background:#ececf0;color:#17171c;border-radius:4px;padding:3px 8px;"></span>
       </div>
     </div>
 
@@ -4820,7 +4803,7 @@
 
       <!-- Due date (editable) -->
       <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;padding:0.65rem 0.9rem;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">
-        <i class="fas fa-calendar-alt" style="color:#6366f1;width:16px;"></i>
+        <i class="fas fa-calendar-alt" style="color:#17171c;width:16px;"></i>
         <span style="font-size:0.78rem;color:#64748b;min-width:60px;">Due date</span>
         <input type="datetime-local" id="tpDueDate" onchange="saveTaskDueDate()"
           style="border:none;background:none;font-size:0.82rem;font-weight:600;color:#1e293b;flex:1;cursor:pointer;outline:none;">
@@ -4856,7 +4839,7 @@
     <!-- Comment input — pinned to bottom -->
     <div style="padding:0.9rem 1.25rem;border-top:1px solid #e2e8f0;background:#fff;flex-shrink:0;">
       <div style="display:flex;gap:0.5rem;align-items:flex-end;">
-        <div style="width:28px;height:28px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div style="width:28px;height:28px;background:linear-gradient(135deg,#17171c,#17171c);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
           <span style="font-size:0.65rem;font-weight:700;color:#fff;">SP</span>
         </div>
         <textarea id="tpCommentInput" rows="2" placeholder="Leave a comment…"
@@ -4925,7 +4908,7 @@
             <i class="fas fa-truck" style="margin-right:5px;color:#f59e0b;"></i>JetLearn Sends Kit
           </button>
           <button id="ktModePWB" onclick="ktToggleMode('pwb')" style="flex:1;border-radius:7px;padding:8px;font-size:0.8rem;font-weight:600;background:transparent;color:#64748b;border:none;cursor:pointer;">
-            <i class="fas fa-shopping-cart" style="margin-right:5px;color:#8b5cf6;"></i>Parent Will Buy
+            <i class="fas fa-shopping-cart" style="margin-right:5px;color:#17171c;"></i>Parent Will Buy
           </button>
         </div>
 
@@ -5045,7 +5028,7 @@
               </button>
               <button type="button" id="ktStoreOther" onclick="ktSetStore('other')"
                 style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:2px solid #e2e8f0;background:#fff;font-size:0.8rem;font-weight:600;color:#374151;cursor:pointer;">
-                <i class="fas fa-globe" style="color:#6366f1;font-size:0.9rem;"></i> Other
+                <i class="fas fa-globe" style="color:#17171c;font-size:0.9rem;"></i> Other
               </button>
             </div>
             <input type="hidden" id="ktfStore" value="">
@@ -5151,11 +5134,11 @@
         <!-- ── Parent Will Buy Form ── -->
         <div id="ktFormPWB" style="display:none;">
           <!-- JLID Lookup -->
-          <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:12px 14px;margin-bottom:1rem;">
-            <label class="form-label" style="color:#6d28d9;margin-bottom:6px;display:block;font-size:0.8rem;font-weight:600;"><i class="fas fa-search" style="margin-right:5px;"></i>Lookup by JLID <span style="color:#94a3b8;font-weight:400;">(auto-fills names)</span></label>
+          <div style="background:#f6f6f8;border:1px solid #dcdce2;border-radius:10px;padding:12px 14px;margin-bottom:1rem;">
+            <label class="form-label" style="color:#17171c;margin-bottom:6px;display:block;font-size:0.8rem;font-weight:600;"><i class="fas fa-search" style="margin-right:5px;"></i>Lookup by JLID <span style="color:#94a3b8;font-weight:400;">(auto-fills names)</span></label>
             <div style="display:flex;gap:8px;">
               <input type="text" id="pwbJlid" class="form-control" placeholder="e.g. JL52767973402C" style="font-family:monospace;font-size:0.82rem;">
-              <button onclick="pwbFetchByJlid()" class="btn btn-sm" style="background:#7c3aed;color:#fff;white-space:nowrap;border:none;"><i class="fas fa-search"></i> Fetch</button>
+              <button onclick="pwbFetchByJlid()" class="btn btn-sm" style="background:#17171c;color:#fff;white-space:nowrap;border:none;"><i class="fas fa-search"></i> Fetch</button>
             </div>
             <div id="pwbFetchResult" style="display:none;margin-top:8px;font-size:0.78rem;"></div>
           </div>
@@ -5375,16 +5358,9 @@
   <!-- CERTIFICATES PAGE                                         -->
   <!-- ══════════════════════════════════════════════════════════ -->
   <div id="bulkCertificatesPage" class="page-content" style="display:none;">
-  <!-- Gradient header banner -->
-  <div style="background:linear-gradient(135deg,#6366f1 0%,#8b5cf6 50%,#a78bfa 100%);border-radius:16px;padding:28px 32px;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;">
-    <div>
-      <h1 style="margin:0;color:#fff;font-size:1.6rem;font-weight:800;letter-spacing:-0.5px;"><i class="fas fa-certificate" style="margin-right:10px;opacity:0.9;"></i>Certificate Center</h1>
-      <p style="margin:6px 0 0;color:rgba(255,255,255,0.82);font-size:0.9rem;">Generate & send course completion certificates</p>
-    </div>
-    <div style="background:rgba(255,255,255,0.15);border-radius:12px;padding:14px 20px;text-align:center;">
-      <div style="color:#fff;font-size:1.8rem;font-weight:800;" id="bcSentCount">0</div>
-      <div style="color:rgba(255,255,255,0.8);font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Sent Today</div>
-    </div>
+  <div class="header">
+    <div><h1 class="page-title">Certificate Center</h1><p class="page-subtitle">Generate and send course completion certificates</p></div>
+    <div class="jl-stat"><b id="bcSentCount">0</b><span>sent today</span></div>
   </div>
 
   <div style="display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;">
@@ -5392,7 +5368,7 @@
     <div class="card" style="padding:28px;">
       <!-- Learner section -->
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
-        <div style="width:36px;height:36px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem;flex-shrink:0;">1</div>
+        <div style="width:36px;height:36px;background:linear-gradient(135deg,#17171c,#17171c);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem;flex-shrink:0;">1</div>
         <div><div style="font-weight:700;color:#0f172a;font-size:0.95rem;">Learner Details</div><div style="font-size:0.78rem;color:#64748b;">Who is receiving the certificate?</div></div>
       </div>
 
@@ -5405,7 +5381,7 @@
           <label class="form-label" style="font-size:0.8rem;">JLID <span style="color:#94a3b8;font-weight:400;">(optional)</span></label>
           <div style="display:flex;gap:8px;">
             <input type="text" id="bcJlid" class="form-control" placeholder="JL52767973402C" style="height:40px;flex:1;">
-            <button onclick="bcAutoFillFromHubspot()" class="btn" style="height:40px;background:linear-gradient(135deg,#e0e7ff,#ede9fe);color:#4338ca;border:none;white-space:nowrap;padding:0 12px;border-radius:8px;font-size:0.78rem;font-weight:600;">
+            <button onclick="bcAutoFillFromHubspot()" class="btn" style="height:40px;background:linear-gradient(135deg,#ececf0,#ececf0);color:#17171c;border:none;white-space:nowrap;padding:0 12px;border-radius:8px;font-size:0.78rem;font-weight:600;">
               <i class="fas fa-magic"></i> Fill
             </button>
           </div>
@@ -5425,9 +5401,9 @@
 
       <!-- Courses section -->
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
-        <div style="width:36px;height:36px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem;flex-shrink:0;">2</div>
+        <div style="width:36px;height:36px;background:linear-gradient(135deg,#17171c,#17171c);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem;flex-shrink:0;">2</div>
         <div style="flex:1;"><div style="font-weight:700;color:#0f172a;font-size:0.95rem;">Courses to Certify</div><div style="font-size:0.78rem;color:#64748b;">Select one or more completed courses</div></div>
-        <button onclick="bcAddCourseRow()" class="btn" style="background:linear-gradient(135deg,#e0e7ff,#ede9fe);color:#4338ca;border:none;padding:7px 16px;border-radius:8px;font-size:0.82rem;font-weight:600;white-space:nowrap;">
+        <button onclick="bcAddCourseRow()" class="btn" style="background:linear-gradient(135deg,#ececf0,#ececf0);color:#17171c;border:none;padding:7px 16px;border-radius:8px;font-size:0.82rem;font-weight:600;white-space:nowrap;">
           <i class="fas fa-plus"></i> Add Course
         </button>
       </div>
@@ -5440,7 +5416,7 @@
         <button onclick="bcReset()" class="btn" style="background:#f8fafc;color:#64748b;border:1px solid #e2e8f0;padding:10px 20px;border-radius:8px;font-weight:600;">
           <i class="fas fa-undo" style="margin-right:6px;"></i>Reset
         </button>
-        <button onclick="bcSendSelected()" id="bcSendBtn" class="btn btn-primary" style="padding:10px 28px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;font-weight:700;border-radius:8px;box-shadow:0 4px 12px rgba(99,102,241,0.35);">
+        <button onclick="bcSendSelected()" id="bcSendBtn" class="btn btn-primary" style="padding:10px 28px;background:linear-gradient(135deg,#17171c,#17171c);border:none;font-weight:700;border-radius:8px;box-shadow:0 4px 12px rgba(23,23,28,0.35);">
           <i class="fas fa-paper-plane" style="margin-right:7px;"></i>Send Certificates
         </button>
       </div>
@@ -5450,18 +5426,18 @@
     <div style="display:flex;flex-direction:column;gap:16px;">
       <!-- Summary card -->
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:20px;">
-        <div style="font-weight:700;color:#0f172a;font-size:0.88rem;margin-bottom:14px;display:flex;align-items:center;gap:8px;"><i class="fas fa-info-circle" style="color:#6366f1;"></i> How it works</div>
+        <div style="font-weight:700;color:#0f172a;font-size:0.88rem;margin-bottom:14px;display:flex;align-items:center;gap:8px;"><i class="fas fa-info-circle" style="color:#17171c;"></i> How it works</div>
         <div style="display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="width:22px;height:22px;background:#e0e7ff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#4338ca;flex-shrink:0;margin-top:1px;">1</div>
+            <div style="width:22px;height:22px;background:#ececf0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#17171c;flex-shrink:0;margin-top:1px;">1</div>
             <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Enter learner name & parent email. Use JLID to auto-fill from HubSpot.</div>
           </div>
           <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="width:22px;height:22px;background:#e0e7ff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#4338ca;flex-shrink:0;margin-top:1px;">2</div>
+            <div style="width:22px;height:22px;background:#ececf0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#17171c;flex-shrink:0;margin-top:1px;">2</div>
             <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Add all completed courses. Set the completion year for each.</div>
           </div>
           <div style="display:flex;gap:10px;align-items:flex-start;">
-            <div style="width:22px;height:22px;background:#e0e7ff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#4338ca;flex-shrink:0;margin-top:1px;">3</div>
+            <div style="width:22px;height:22px;background:#ececf0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#17171c;flex-shrink:0;margin-top:1px;">3</div>
             <div style="font-size:0.82rem;color:#475569;line-height:1.5;">Click Send — a PDF certificate is generated & emailed to the parent instantly.</div>
           </div>
         </div>
@@ -5492,8 +5468,8 @@
   <div style="margin-top:28px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
       <div style="display:flex;align-items:center;gap:10px;">
-        <h3 style="margin:0;font-size:0.95rem;font-weight:700;color:#1e293b;"><i class="fas fa-history" style="color:#6366f1;margin-right:7px;"></i>Certificate Log</h3>
-        <span id="bcLogTodayBadge" style="display:none;font-size:0.72rem;font-weight:700;background:#6366f1;color:#fff;padding:2px 8px;border-radius:20px;">0 today</span>
+        <h3 style="margin:0;font-size:0.95rem;font-weight:700;color:#1e293b;"><i class="fas fa-history" style="color:#17171c;margin-right:7px;"></i>Certificate Log</h3>
+        <span id="bcLogTodayBadge" style="display:none;font-size:0.72rem;font-weight:700;background:#17171c;color:#fff;padding:2px 8px;border-radius:20px;">0 today</span>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <div id="bcResendBar" style="display:none;align-items:center;gap:8px;">
@@ -5502,6 +5478,9 @@
             <i class="fas fa-redo" style="margin-right:5px;"></i>Resend Selected
           </button>
         </div>
+        <select id="bcMonthFilter" onchange="bcShowLog()" aria-label="Filter by month" class="form-control form-select" style="font-size:0.75rem;height:30px;width:150px;padding:2px 8px;">
+          <option value="">All months</option>
+        </select>
         <button onclick="bcLoadLog()" class="btn btn-secondary btn-sm" style="font-size:0.75rem;height:30px;padding:0 10px;"><i class="fas fa-sync-alt"></i> Refresh</button>
       </div>
     </div>
@@ -5541,7 +5520,7 @@
       </div>
       <div id="pMigrationReasonCol" style="display:none;">
         <label class="form-label" style="font-size:0.65rem; color:#64748b; text-transform:uppercase;">Reason</label>
-        <div id="pDispMigrationReason" style="font-weight:600; font-size:0.82rem; color:#6366f1;">---</div>
+        <div id="pDispMigrationReason" style="font-weight:600; font-size:0.82rem; color:#17171c;">---</div>
       </div>
       <div>
         <label class="form-label" style="font-size:0.65rem; color:#64748b; text-transform:uppercase;">Learner</label>
@@ -5569,6 +5548,17 @@
       <button id="ticBtnTpPending"   onclick="ticMoveStage('128913750','TP Pending')"         class="btn btn-sm" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; font-size:0.8rem; padding:4px 14px; border-radius:6px; cursor:pointer;">🔍 TP Pending</button>
       <span id="ticActionMsg" style="font-size:0.8rem; color:#64748b; margin-left:4px;"></span>
     </div>
+  </div>
+
+  <!-- Quick fit check for a teacher the operator already has in mind -->
+  <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1rem 1.5rem;">
+    <h4 class="dashboard-section-title" style="margin-top:0;">Quick fit check</h4>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <div style="width:280px;max-width:100%;"><select id="fitTeacher" class="form-control form-select" onchange="runTeacherFit()"><option value="">Teacher you have in mind</option></select></div>
+      <button type="button" id="fitBtn" class="btn btn-primary btn-sm" onclick="runTeacherFit()">Check fit</button>
+      <span style="font-size:0.75rem;color:#94a3b8;">Checks the next and future courses picked below, history with this learner and escalations.</span>
+    </div>
+    <div id="fitResult" style="margin-top:10px;font-size:0.82rem;"></div>
   </div>
 
   <!-- Section 2: Enhanced Search Filters -->
@@ -5663,7 +5653,7 @@
             <button type="button" class="btn btn-outline" onclick="openManageBookingsModal(_personaCtxJlid)" style="font-size:0.72rem;padding:4px 8px;color:#dc2626;border-color:#fecaca;" title="View / cancel this learner's bookings"><i class="fas fa-trash-alt"></i> Manage Bookings</button>
           </div>
           <div id="pReserveRemainingStatus" style="font-size:0.72rem;color:#64748b;margin-top:3px;"></div>
-          <div id="pReserveSplitPreview" style="font-size:0.72rem;color:#6366f1;margin-top:2px;"></div>
+          <div id="pReserveSplitPreview" style="font-size:0.72rem;color:#17171c;margin-top:2px;"></div>
         </div>
       </div>
 
@@ -5752,7 +5742,7 @@
       <div id="profilePage" class="page-content" style="display: none;">
         <div class="header">
           <div>
-            <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-user-circle" style="color:#6366f1;font-size:1.4rem;"></i> My Profile</h1>
+            <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-user-circle" style="color:#17171c;font-size:1.4rem;"></i> My Profile</h1>
             <p style="color:var(--text-muted);margin:0.25rem 0 0;font-size:0.875rem;">Manage your personal information and track your operational impact.</p>
           </div>
           <div class="header-actions">
@@ -5773,13 +5763,13 @@
             <!-- Profile Card -->
             <div style="background:#fff;border-radius:16px;padding:2rem 1.5rem;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,0.06);">
               <div style="position:relative;display:inline-block;margin-bottom:1rem;">
-                <div id="profileAvatar" style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:700;color:#fff;margin:0 auto;letter-spacing:1px;">?</div>
+                <div id="profileAvatar" style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#17171c,#17171c);display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:700;color:#fff;margin:0 auto;letter-spacing:1px;">?</div>
                 <div style="position:absolute;bottom:0;right:0;width:26px;height:26px;background:#fff;border-radius:50%;border:2px solid #e2e8f0;display:flex;align-items:center;justify-content:center;">
                   <i class="fas fa-camera" style="font-size:0.6rem;color:#64748b;"></i>
                 </div>
               </div>
               <div id="profileDisplayName" style="font-size:1.2rem;font-weight:700;color:#1e293b;margin-bottom:0.2rem;">—</div>
-              <div id="profileRoleBadge" style="font-size:0.68rem;font-weight:700;color:#6366f1;letter-spacing:.1em;margin-bottom:1.5rem;">—</div>
+              <div id="profileRoleBadge" style="font-size:0.68rem;font-weight:700;color:#17171c;letter-spacing:.1em;margin-bottom:1.5rem;">—</div>
               <div style="text-align:left;display:flex;flex-direction:column;gap:0.65rem;margin-bottom:1.5rem;">
                 <div style="display:flex;align-items:center;gap:0.6rem;font-size:0.85rem;color:#64748b;">
                   <i class="fas fa-envelope" style="width:14px;color:#94a3b8;flex-shrink:0;"></i>
@@ -5795,13 +5785,13 @@
                 </div>
               </div>
               <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
-                <span id="profileRoleTag" style="font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:20px;background:#ede9fe;color:#6d28d9;">USER</span>
+                <span id="profileRoleTag" style="font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:20px;background:#ececf0;color:#17171c;">USER</span>
                 <span style="font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:20px;background:#dcfce7;color:#15803d;">VERIFIED</span>
               </div>
             </div>
 
             <!-- Impact Score -->
-            <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:16px;padding:1.5rem;color:#fff;">
+            <div style="background:linear-gradient(135deg,#17171c,#17171c);border-radius:16px;padding:1.5rem;color:#fff;">
               <div style="font-size:0.68rem;font-weight:700;letter-spacing:.1em;opacity:0.85;margin-bottom:0.5rem;display:flex;align-items:center;gap:0.4rem;">
                 <i class="fas fa-trophy"></i> IMPACT SCORE
               </div>
@@ -5828,17 +5818,17 @@
               <!-- User Stats Grid -->
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid #f1f5f9;">
                 <div style="text-align:center;">
-                  <i class="fas fa-heartbeat" style="color:#6366f1;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
+                  <i class="fas fa-heartbeat" style="color:#17171c;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
                   <div id="profileMigrationCount" style="font-size:1.5rem;font-weight:700;color:#1e293b;">—</div>
                   <div style="font-size:0.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Migrations</div>
                 </div>
                 <div style="text-align:center;">
-                  <i class="fas fa-check-circle" style="color:#6366f1;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
+                  <i class="fas fa-check-circle" style="color:#17171c;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
                   <div id="profileOnboardingCount" style="font-size:1.5rem;font-weight:700;color:#1e293b;">—</div>
                   <div style="font-size:0.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Onboarding</div>
                 </div>
                 <div style="text-align:center;">
-                  <i class="fas fa-clock" style="color:#6366f1;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
+                  <i class="fas fa-clock" style="color:#17171c;font-size:1.1rem;margin-bottom:0.4rem;display:block;"></i>
                   <div id="profileAvgTime" style="font-size:1.5rem;font-weight:700;color:#1e293b;">N/A</div>
                   <div style="font-size:0.68rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Avg. Time</div>
                 </div>
@@ -5951,7 +5941,7 @@
   <button id="bgBellBtn" onclick="bgToggleBellPanel()" title="Background tasks"
     style="width:40px;height:40px;border-radius:50%;background:#fff;border:1.5px solid #e2e8f0;box-shadow:0 2px 10px rgba(0,0,0,0.10);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#475569;position:relative;">
     <i class="fas fa-list-check"></i>
-    <span id="bgBellBadge" style="display:none;position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#6366f1;color:#fff;font-size:0.62rem;font-weight:700;align-items:center;justify-content:center;line-height:16px;text-align:center;"></span>
+    <span id="bgBellBadge" style="display:none;position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#17171c;color:#fff;font-size:0.62rem;font-weight:700;align-items:center;justify-content:center;line-height:16px;text-align:center;"></span>
   </button>
   <div id="bgBellPanel" class="bg-bell-panel" style="display:none;">
     <div class="bg-bell-panel-head">
@@ -5990,7 +5980,7 @@
 
     <!-- Hero -->
     <div style="text-align:center;padding:2.5rem 1rem 2rem;">
-      <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(99,102,241,0.1);color:var(--primary);font-size:0.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 14px;border-radius:99px;margin-bottom:1rem;">
+      <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(23,23,28,0.1);color:var(--primary);font-size:0.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 14px;border-radius:99px;margin-bottom:1rem;">
         <i class="fas fa-headset"></i> SUPPORT CENTER
       </span>
       <h1 style="font-size:2.2rem;font-weight:800;margin:0 0 0.75rem;color:#0f172a;">How can we help you today?</h1>
@@ -5998,15 +5988,15 @@
       <div style="position:relative;max-width:520px;margin:0 auto;">
         <i class="fas fa-search" style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#94a3b8;"></i>
         <input type="text" id="supportSearchInput" placeholder="Search help articles, FAQs, or guides..." onkeyup="filterSupportFAQ(this.value)"
-          style="width:100%;padding:14px 14px 14px 44px;border:1.5px solid #e2e8f0;border-radius:99px;font-size:0.95rem;outline:none;box-shadow:0 2px 12px rgba(99,102,241,0.08);box-sizing:border-box;">
+          style="width:100%;padding:14px 14px 14px 44px;border:1.5px solid #e2e8f0;border-radius:99px;font-size:0.95rem;outline:none;box-shadow:0 2px 12px rgba(23,23,28,0.08);box-sizing:border-box;">
       </div>
     </div>
 
     <!-- Category cards -->
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;margin-bottom:2.5rem;">
       <div style="background:#fff;border-radius:16px;padding:1.75rem 1.5rem;border:1.5px solid #e2e8f0;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-        <div style="width:48px;height:48px;background:rgba(99,102,241,0.1);border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:1rem;">
-          <i class="fas fa-bolt" style="color:#6366f1;font-size:1.2rem;"></i>
+        <div style="width:48px;height:48px;background:rgba(23,23,28,0.1);border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:1rem;">
+          <i class="fas fa-bolt" style="color:#17171c;font-size:1.2rem;"></i>
         </div>
         <h3 style="margin:0 0 0.5rem;font-size:1rem;font-weight:700;color:#0f172a;">Technical Support</h3>
         <p style="margin:0 0 1rem;font-size:0.85rem;color:#64748b;">Issues with HubSpot sync, email delivery, or system errors.</p>
@@ -6039,7 +6029,7 @@
         <div style="position:absolute;bottom:30px;right:10px;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,0.04);"></div>
         <h3 style="font-size:1.1rem;font-weight:800;margin:0 0 1.25rem;letter-spacing:.3px;">Direct Channels</h3>
         <a href="mailto:hello@jet-learn.com" style="display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.07);border-radius:12px;padding:14px;margin-bottom:10px;text-decoration:none;color:#fff;transition:background .2s;">
-          <div style="width:40px;height:40px;background:#6366f1;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="width:40px;height:40px;background:#17171c;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <i class="fas fa-envelope" style="font-size:1rem;"></i>
           </div>
           <div>
@@ -6180,8 +6170,8 @@
       <!-- Getting Started -->
       <div class="doc-section">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;">
-          <i class="fas fa-flag-checkered" style="color:#6366f1;"></i>
-          <span style="font-size:0.72rem;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#6366f1;">Getting Started</span>
+          <i class="fas fa-flag-checkered" style="color:#17171c;"></i>
+          <span style="font-size:0.72rem;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#17171c;">Getting Started</span>
         </div>
         <div class="doc-link-list">
           <div class="doc-link-item" onclick="openDocArticle('system-overview')"><span>System Overview</span><i class="fas fa-chevron-right"></i></div>
@@ -6224,12 +6214,12 @@
     </div>
 
     <!-- API Reference banner -->
-    <div style="background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 100%);border-radius:20px;padding:2.5rem;display:flex;gap:2rem;align-items:center;margin-bottom:2rem;flex-wrap:wrap;">
+    <div style="background:linear-gradient(135deg,#17171c 0%,#17171c 100%);border-radius:20px;padding:2.5rem;display:flex;gap:2rem;align-items:center;margin-bottom:2rem;flex-wrap:wrap;">
       <div style="flex:1;min-width:220px;">
         <h2 style="color:#fff;font-size:1.4rem;font-weight:800;margin:0 0 0.6rem;">Developer API Reference</h2>
         <p style="color:rgba(255,255,255,0.75);font-size:0.88rem;margin:0 0 1.25rem;line-height:1.6;">Access raw data via Google Apps Script server functions. Complete reference for all <code style="background:rgba(255,255,255,0.15);padding:1px 6px;border-radius:4px;">google.script.run</code> endpoints used in this system.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button onclick="openDocArticle('api-reference')" style="background:#fff;color:#4f46e5;border:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:0.82rem;cursor:pointer;">&lt;/&gt; VIEW API DOCS</button>
+          <button onclick="openDocArticle('api-reference')" style="background:#fff;color:#17171c;border:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:0.82rem;cursor:pointer;">&lt;/&gt; VIEW API DOCS</button>
           <button onclick="openDocArticle('data-schema')" style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:10px 20px;border-radius:8px;font-weight:700;font-size:0.82rem;cursor:pointer;"><i class="fas fa-database" style="margin-right:5px;"></i>DATA SCHEMA</button>
         </div>
       </div>
@@ -6253,12 +6243,12 @@
         <a href="#" onclick="openDocArticle('security'); return false;" style="color:#10b981;font-size:0.8rem;font-weight:600;text-decoration:none;">READ SECURITY OVERVIEW →</a>
       </div>
       <div style="background:#fff;border-radius:16px;padding:1.5rem;border:1.5px solid #e2e8f0;">
-        <div style="width:40px;height:40px;background:rgba(99,102,241,0.1);border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:1rem;">
-          <i class="fas fa-file-alt" style="color:#6366f1;"></i>
+        <div style="width:40px;height:40px;background:rgba(23,23,28,0.1);border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:1rem;">
+          <i class="fas fa-file-alt" style="color:#17171c;"></i>
         </div>
         <h3 style="margin:0 0 0.4rem;font-size:0.95rem;font-weight:700;color:#0f172a;">Release Notes</h3>
         <p style="margin:0 0 1rem;font-size:0.82rem;color:#64748b;">Stay updated with the latest features, bug fixes, and system improvements. Current version: <strong id="docCurrentVersion">—</strong></p>
-        <a href="#" onclick="openDocArticle('release-notes'); return false;" style="color:#6366f1;font-size:0.8rem;font-weight:600;text-decoration:none;">VIEW VERSION HISTORY →</a>
+        <a href="#" onclick="openDocArticle('release-notes'); return false;" style="color:#17171c;font-size:0.8rem;font-weight:600;text-decoration:none;">VIEW VERSION HISTORY →</a>
       </div>
     </div>
 
@@ -6423,7 +6413,7 @@
     <div class="modal-body">
       <div id="changelogContent" style="font-size: 0.95rem; line-height: 1.6;">
         <ul class="mismatch-list" style="border:none;">
-          <li style="border-left: 3px solid #6366f1; background: #ede9fe22; padding: 10px; margin-bottom: 10px;">
+          <li style="border-left: 3px solid #17171c; background: #ede9fe22; padding: 10px; margin-bottom: 10px;">
             <strong>&#9889; Migration Intelligence &#8212; Fast Load</strong><br>
             Popup now loads ~3x faster. Eliminated duplicate HubSpot ticket search call, skipped 500-row audit log read, and added 3-minute CacheService TTL so repeated triggers are near-instant.
           </li>
@@ -6439,7 +6429,7 @@
             <strong>&#128197; Email Scheduling &#8212; Send Now / Schedule Modal</strong><br>
             Send Email now opens a modal: Send Now (fires immediately) or Schedule for Later (date picker &#8212; queued to Email Queue sheet, sent at 8am on chosen date).
           </li>
-          <li style="border-left: 3px solid #6366f1; background: #ede9fe22; padding: 10px; margin-bottom: 10px;">
+          <li style="border-left: 3px solid #17171c; background: #ede9fe22; padding: 10px; margin-bottom: 10px;">
             <strong>&#128203; Operations &#8212; Task Queue Table View</strong><br>
             Task Queue tab replaced card layout with flat HubSpot-style table. Columns: status &#183; Title &#183; Deal &#183; Ticket &#183; Type &#183; Due Date &#183; Assigned To &#183; Actions.
           </li>
@@ -6627,7 +6617,7 @@
  
             <!-- AI analysis summary banner (shown only when AI enrichment succeeds) -->
             <div id="cloneAISummary" style="display:none;padding:10px 14px;
-                background:#f5f3ff;border-left:3px solid #7c3aed;
+                background:#f6f6f8;border-left:3px solid #17171c;
                 border-radius:6px;margin-bottom:0.75rem;font-size:0.85rem;">
             </div>
  
@@ -6679,23 +6669,23 @@
   </div>
 
   <!-- Grid lines overlay -->
-  <div style="position:absolute;inset:0;z-index:1;pointer-events:none;background-image:linear-gradient(rgba(99,102,241,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,0.04) 1px,transparent 1px);background-size:40px 40px;"></div>
+  <div style="position:absolute;inset:0;z-index:1;pointer-events:none;background-image:linear-gradient(rgba(23,23,28,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(23,23,28,0.04) 1px,transparent 1px);background-size:40px 40px;"></div>
 
   <!-- Card -->
   <div style="position:relative;z-index:10;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem;">
-    <div style="background:rgba(255,255,255,0.04);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(99,102,241,0.2);border-radius:20px;padding:2.5rem 2rem;width:100%;max-width:420px;box-shadow:0 24px 64px rgba(0,0,0,0.5);">
+    <div style="background:rgba(255,255,255,0.04);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(23,23,28,0.2);border-radius:20px;padding:2.5rem 2rem;width:100%;max-width:420px;box-shadow:0 24px 64px rgba(0,0,0,0.5);">
 
       <!-- Logo -->
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:1.8rem;">
-        <div style="width:42px;height:42px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(99,102,241,0.4);">
+        <div style="width:42px;height:42px;background:linear-gradient(135deg,#17171c,#17171c);border-radius:12px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(23,23,28,0.4);">
           <i class="fas fa-rocket" style="color:#fff;font-size:1rem;"></i>
         </div>
-        <span style="font-family:'Sora',sans-serif;font-weight:800;font-size:1.15rem;background:linear-gradient(135deg,#fff 30%,#c4b5fd) !important;-webkit-background-clip:text !important;-webkit-text-fill-color:transparent !important;background-clip:text !important;">JetLearn</span>
+        <span style="font-family:'Sora',sans-serif;font-weight:800;font-size:1.15rem;background:linear-gradient(135deg,#fff 30%,#b9b9c2) !important;-webkit-background-clip:text !important;-webkit-text-fill-color:transparent !important;background-clip:text !important;">JetLearn</span>
       </div>
 
       <!-- Headline -->
       <div style="margin-bottom:0.5rem;">
-        <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.25);border-radius:20px;padding:3px 10px;font-size:0.7rem;color:#a5b4fc;margin-bottom:10px;">
+        <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(23,23,28,0.15);border:1px solid rgba(23,23,28,0.25);border-radius:20px;padding:3px 10px;font-size:0.7rem;color:#b9b9c2;margin-bottom:10px;">
           <i class="fas fa-shield-alt"></i> First Login · Secure Setup
         </div>
         <h2 style="color:#ffffff !important;font-size:1.5rem;font-weight:700;margin:0 0 6px;font-family:'Sora',sans-serif;-webkit-text-fill-color:#ffffff !important;background:none !important;">Set Your Password</h2>
@@ -6703,19 +6693,19 @@
       </div>
 
       <!-- Divider -->
-      <div style="height:1px;background:rgba(99,102,241,0.15);margin:1.4rem 0;"></div>
+      <div style="height:1px;background:rgba(23,23,28,0.15);margin:1.4rem 0;"></div>
 
       <!-- New Password -->
       <div style="margin-bottom:1.1rem;">
         <label style="display:block;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.55);margin-bottom:6px;letter-spacing:.4px;">
-          <i class="fas fa-lock" style="margin-right:5px;color:#818cf8;"></i>NEW PASSWORD
+          <i class="fas fa-lock" style="margin-right:5px;color:#4d4d57;"></i>NEW PASSWORD
         </label>
         <div style="position:relative;">
           <input type="password" id="forceNewPassword" placeholder="Enter new password" autocomplete="new-password"
-            style="width:100%;padding:0.7rem 2.8rem 0.7rem 0.9rem;background:#1e1b38;border:1px solid rgba(99,102,241,0.3);border-radius:10px;color:#fff;font-size:0.88rem;box-sizing:border-box;outline:none;transition:border .2s;-webkit-text-fill-color:#fff;"
-            onfocus="this.style.borderColor='rgba(99,102,241,0.7)'" onblur="this.style.borderColor='rgba(99,102,241,0.3)'">
+            style="width:100%;padding:0.7rem 2.8rem 0.7rem 0.9rem;background:#1e1b38;border:1px solid rgba(23,23,28,0.3);border-radius:10px;color:#fff;font-size:0.88rem;box-sizing:border-box;outline:none;transition:border .2s;-webkit-text-fill-color:#fff;"
+            onfocus="this.style.borderColor='rgba(23,23,28,0.7)'" onblur="this.style.borderColor='rgba(23,23,28,0.3)'">
           <button type="button" onclick="toggleForcePwd('forceNewPassword',this)" tabindex="-1"
-            style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(99,102,241,0.18);border:1px solid rgba(99,102,241,0.25);border-radius:6px;cursor:pointer;color:#a5b4fc;font-size:0.78rem;width:28px;height:26px;display:flex;align-items:center;justify-content:center;transition:background .15s;">
+            style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(23,23,28,0.18);border:1px solid rgba(23,23,28,0.25);border-radius:6px;cursor:pointer;color:#b9b9c2;font-size:0.78rem;width:28px;height:26px;display:flex;align-items:center;justify-content:center;transition:background .15s;">
             <i class="fas fa-eye"></i>
           </button>
         </div>
@@ -6724,14 +6714,14 @@
       <!-- Confirm Password -->
       <div style="margin-bottom:1.1rem;">
         <label style="display:block;font-size:0.78rem;font-weight:600;color:rgba(255,255,255,0.55);margin-bottom:6px;letter-spacing:.4px;">
-          <i class="fas fa-lock" style="margin-right:5px;color:#818cf8;"></i>CONFIRM PASSWORD
+          <i class="fas fa-lock" style="margin-right:5px;color:#4d4d57;"></i>CONFIRM PASSWORD
         </label>
         <div style="position:relative;">
           <input type="password" id="forceConfirmPassword" placeholder="Re-enter new password" autocomplete="new-password"
-            style="width:100%;padding:0.7rem 2.8rem 0.7rem 0.9rem;background:#1e1b38;border:1px solid rgba(99,102,241,0.3);border-radius:10px;color:#fff;font-size:0.88rem;box-sizing:border-box;outline:none;transition:border .2s;-webkit-text-fill-color:#fff;"
-            onfocus="this.style.borderColor='rgba(99,102,241,0.7)'" onblur="this.style.borderColor='rgba(99,102,241,0.3)'">
+            style="width:100%;padding:0.7rem 2.8rem 0.7rem 0.9rem;background:#1e1b38;border:1px solid rgba(23,23,28,0.3);border-radius:10px;color:#fff;font-size:0.88rem;box-sizing:border-box;outline:none;transition:border .2s;-webkit-text-fill-color:#fff;"
+            onfocus="this.style.borderColor='rgba(23,23,28,0.7)'" onblur="this.style.borderColor='rgba(23,23,28,0.3)'">
           <button type="button" onclick="toggleForcePwd('forceConfirmPassword',this)" tabindex="-1"
-            style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(99,102,241,0.18);border:1px solid rgba(99,102,241,0.25);border-radius:6px;cursor:pointer;color:#a5b4fc;font-size:0.78rem;width:28px;height:26px;display:flex;align-items:center;justify-content:center;transition:background .15s;">
+            style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:rgba(23,23,28,0.18);border:1px solid rgba(23,23,28,0.25);border-radius:6px;cursor:pointer;color:#b9b9c2;font-size:0.78rem;width:28px;height:26px;display:flex;align-items:center;justify-content:center;transition:background .15s;">
             <i class="fas fa-eye"></i>
           </button>
         </div>
@@ -6745,7 +6735,7 @@
 
       <!-- Submit -->
       <button id="forcePasswordSaveBtn" type="button"
-        style="width:100%;padding:0.8rem;background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;border-radius:10px;color:#fff;font-size:0.9rem;font-weight:600;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,0.4);transition:opacity .2s,transform .15s;letter-spacing:.3px;"
+        style="width:100%;padding:0.8rem;background:linear-gradient(135deg,#17171c,#17171c);border:none;border-radius:10px;color:#fff;font-size:0.9rem;font-weight:600;cursor:pointer;box-shadow:0 4px 20px rgba(23,23,28,0.4);transition:opacity .2s,transform .15s;letter-spacing:.3px;"
         onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
         <i class="fas fa-arrow-right" style="margin-right:6px;"></i>Set Password &amp; Continue
       </button>
@@ -6820,7 +6810,9 @@
     });
   </script>
   
+          <?!= include('Activity'); ?>
           <?!= include('JavaScript'); ?>
+          <?!= include('NewLook'); ?>
           <script>
   // 1. The version currently loaded in the browser
   // (This variable is injected by the server when the page FIRST loads)
@@ -6834,10 +6826,10 @@
           if (!document.getElementById('versionUpdateBanner')) {
             const banner = document.createElement('div');
             banner.id = 'versionUpdateBanner';
-            banner.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:#1e1b4b;color:#fff;padding:0.75rem 1.25rem;border-radius:12px;font-size:0.82rem;display:flex;align-items:center;gap:12px;z-index:99999;box-shadow:0 8px 32px rgba(0,0,0,0.3);border:1px solid rgba(129,140,248,0.3);white-space:nowrap;';
-            banner.innerHTML = '<i class="fas fa-rocket" style="color:#a5b4fc;"></i>'
+            banner.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:#17171c;color:#fff;padding:0.75rem 1.25rem;border-radius:12px;font-size:0.82rem;display:flex;align-items:center;gap:12px;z-index:99999;box-shadow:0 8px 32px rgba(0,0,0,0.3);border:1px solid rgba(23,23,28,0.3);white-space:nowrap;';
+            banner.innerHTML = '<i class="fas fa-rocket" style="color:#b9b9c2;"></i>'
               + ' New version available.'
-              + ' <button onclick="window.location.reload(true)" style="background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;border:none;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:0.8rem;font-weight:600;margin-left:4px;">Reload</button>'
+              + ' <button onclick="window.location.reload(true)" style="background:linear-gradient(135deg,#17171c,#17171c);color:#fff;border:none;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:0.8rem;font-weight:600;margin-left:4px;">Reload</button>'
               + ' <button onclick="document.getElementById(\'versionUpdateBanner\').remove()" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.55);border:none;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:0.8rem;">Later</button>';
             document.body.appendChild(banner);
           }
@@ -7174,7 +7166,7 @@
       + sorted.map(function(t,i){
           var load = getLoadT(t), coding=t.activeCoding||0, math=t.activeMath||0;
           var pct  = Math.round((load/maxLoad)*100);
-          var col  = load>20?'#ef4444':load<5?'#f59e0b':'#6366f1';
+          var col  = load>20?'#ef4444':load<5?'#f59e0b':'#17171c';
           var rank = i+1;
           var rc   = rank===1?'#f59e0b':rank===2?'#9ca3af':rank===3?'#cd7c3a':'#e5e7eb';
           return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-border-tertiary);">'
@@ -7257,7 +7249,7 @@
         + '<div class="ai-reco-body">'
         +   '<div class="ai-reco-title" style="display:flex;align-items:center;justify-content:space-between;">'
         +     r.title
-        +     (hasDetail ? '<span style="font-size:11px;color:#6366f1;font-weight:500;">View all '+r.teachers.length+' →</span>' : '')
+        +     (hasDetail ? '<span style="font-size:11px;color:#17171c;font-weight:500;">View all '+r.teachers.length+' →</span>' : '')
         +   '</div>'
         +   '<div class="ai-reco-desc">'+r.desc+'</div>'
         + '</div>'
@@ -7285,7 +7277,7 @@
     var TEXT2     = isDark ? 'rgba(255,255,255,0.55)' : '#6b7280';
     var TEXT3     = isDark ? 'rgba(255,255,255,0.35)' : '#9ca3af';
     var INPUT_BG  = isDark ? '#1e1e3a'  : '#f3f4f6';
-    var ROW_HOVER = isDark ? 'rgba(99,102,241,0.10)' : '#f5f3ff';
+    var ROW_HOVER = isDark ? 'rgba(23,23,28,0.10)' : '#f6f6f8';
     var BTN_BG    = isDark ? 'rgba(255,255,255,0.08)' : '#f3f4f6';
     var BTN_TEXT  = isDark ? 'rgba(255,255,255,0.75)' : '#374151';
     var BTN_BORDER= isDark ? 'rgba(255,255,255,0.15)' : '#d1d5db';
@@ -7318,7 +7310,7 @@
         var icon = label==='View Profile'?'fa-user':label==='Find Replacement'?'fa-exchange-alt':label==='Mark On Leave'?'fa-calendar-times':'fa-history';
         return '<button onclick="handleRecoAction(\''+label+'\',\''+t.name.replace(/'/g,"\\'")+'\')"'
           +' style="font-size:11px;padding:4px 10px;border:1px solid '+BTN_BORDER+';border-radius:6px;background:'+BTN_BG+';color:'+BTN_TEXT+';cursor:pointer;white-space:nowrap;font-weight:500;"'
-          +' onmouseover="this.style.background=\'#ede9fe\';this.style.color=\'#6366f1\';this.style.borderColor=\'#818cf8\';"'
+          +' onmouseover="this.style.background=\'#ececf0\';this.style.color=\'#17171c\';this.style.borderColor=\'#4d4d57\';"'
           +' onmouseout="this.style.background=\''+BTN_BG+'\';this.style.color=\''+BTN_TEXT+'\';this.style.borderColor=\''+BTN_BORDER+'\';">'
           +'<i class="fas '+icon+'" style="margin-right:4px;font-size:10px;"></i>'+label
           +'</button>';
@@ -7329,7 +7321,7 @@
         +' onmouseout="this.style.background=\'transparent\'">'
         +'<td style="padding:10px 14px;">'
         +  '<div style="display:flex;align-items:center;gap:9px;">'
-        +  '<div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+initials+'</div>'
+        +  '<div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#17171c,#17171c);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+initials+'</div>'
         +  '<span style="font-size:0.84rem;font-weight:600;color:'+TEXT+';">'+t.name+'</span>'
         +  '</div></td>'
         +'<td style="padding:10px 14px;font-size:0.84rem;">'+col.fn(t)+'</td>'
@@ -7378,7 +7370,7 @@
       // ── Footer
       +'<div style="padding:1rem 1.5rem;border-top:1px solid '+BORDER+';display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:'+BG+';">'
       +'<div style="font-size:0.78rem;color:'+TEXT2+';">Showing <strong style="color:'+TEXT+';">'+sorted.length+'</strong> teachers</div>'
-      +'<button onclick="document.getElementById(\'recoDetailModal\').remove()" style="padding:8px 20px;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;border:none;border-radius:8px;font-size:0.84rem;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(99,102,241,0.35);">Done</button>'
+      +'<button onclick="document.getElementById(\'recoDetailModal\').remove()" style="padding:8px 20px;background:linear-gradient(135deg,#17171c,#17171c);color:#fff;border:none;border-radius:8px;font-size:0.84rem;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(23,23,28,0.35);">Done</button>'
       +'</div>'
       +'</div>';
 
@@ -7814,7 +7806,7 @@
         var math   = t.activeMath   || 0;
         var esc    = (_cache.escalations || {})[t.name] || 0;
         var pct    = Math.round((load / maxLoad) * 100);
-        var barColor = load > 20 ? '#ef4444' : load < 5 ? '#f59e0b' : '#6366f1';
+        var barColor = load > 20 ? '#ef4444' : load < 5 ? '#f59e0b' : '#17171c';
         var rank = i + 1;
         var rankColor = rank === 1 ? '#f59e0b' : rank === 2 ? '#9ca3af' : rank === 3 ? '#cd7c3a' : '#e5e7eb';
 
@@ -8047,7 +8039,7 @@
 
         /* grid */
         ctx.save();
-        ctx.strokeStyle = 'rgba(129,140,248,0.045)';
+        ctx.strokeStyle = 'rgba(23,23,28,0.045)';
         ctx.lineWidth = 0.5;
         var spacing = 60;
         for (var x = -spacing + (gridOffset % spacing); x < canvas.width * 0.72; x += spacing) {

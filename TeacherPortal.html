@@ -491,11 +491,31 @@ main {
   .faq-body { padding: 0 1.25rem 1rem; }
 }
 </style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* same theme as the operations app; one light look */
+  html:root:root:root {
+    --bg: #f6f6f8; --surface: #ffffff; --nav-bg: #17171c; --nav-text: #ffffff; --accent: #17171c; --accent-pale: #f1f1f4; --accent-light: #4d4d57;
+    --text: #17171c; --text-muted: #63636e; --border: #ececef; --amber: #855000; --amber-pale: #fdf0dc; --success: #14603a; --success-pale: #e7f4ec;
+    --danger: #a3261f; --danger-pale: #fdeceb; --purple: #17171c; --purple-pale: #f1f1f4; --blue: #1d4f91; --blue-pale: #eaf1fb; --radius: 16px; --shadow: none;
+  }
+  body, input, select, textarea, button { font-family: Inter, system-ui, sans-serif !important; }
+  button { border-radius: 10px; }
+  select, input, textarea { background-color: #fff !important; color: #17171c !important; border: 1px solid #dcdce2 !important; border-radius: 10px !important; }
+  /* tracker on the left, guide on the right */
+  @media (min-width: 1000px) {
+    main { max-width: 1240px !important; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+    main > section { margin: 0 !important; min-width: 0; }
+  }
+  .nav-logo { background: transparent !important; box-shadow: none !important; width: 44px; height: 44px; padding: 0; }
+  .nav-logo img { width: 100%; height: 100%; display: block; }
+  [onclick*="heme"], #themeToggle, .theme-btn, .theme-toggle { display: none !important; }
+</style>
 </head>
 <body>
 
 <nav>
-  <div class="nav-logo">JL</div>
+  <div class="nav-logo"><img src="https://cdn.jsdelivr.net/gh/legitshocky/Jet-learn-Images@main/Logo.png" alt="JetLearn"></div>
   <span class="nav-brand">JetLearn</span>
   <span class="nav-sep">·</span>
   <span class="nav-sub">Teacher Portal</span>
