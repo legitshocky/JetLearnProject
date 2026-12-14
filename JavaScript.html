@@ -4844,6 +4844,8 @@ function collectEmailFormData(emailType) {
                         practiceDocUrl   : ''
                     };
 
+                    otsCheck(Object.assign({}, fd));   // then offer the move to 8.1
+
                     // Fire-and-forget: create doc + post note (background, non-blocking)
                     var docStartedAt = Date.now();
                     google.script.run
@@ -4902,6 +4904,51 @@ function collectEmailFormData(emailType) {
             google.script.run.withSuccessHandler(onSendOk).withFailureHandler(onSendErr)
                 .sendGenericEmail(tpl, fd, fd.recipientEmail, base64Files, fd.comments);
         }
+    }
+
+    // ── After the welcome message: verify, then move the deal to 8.1 ──
+    function _otsWho() { return (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.email || currentUser.username || '') : ''; }
+    function _otsBox(html) {
+        var box = document.getElementById('otsBox');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'otsBox';
+            box.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;';
+            document.body.appendChild(box);
+        }
+        box.innerHTML = '<div role="dialog" aria-label="Move to 8.1" style="background:#fff;color:#16181d;border-radius:14px;width:440px;max-width:100%;max-height:90vh;overflow:auto;padding:22px;font-size:0.9rem;line-height:1.6;">'
+            + '<div style="font-size:1.1rem;font-weight:700;margin-bottom:8px;">8.1 Schedule Finalisation<\/div>' + html + '<\/div>';
+    }
+    function otsClose() { var b = document.getElementById('otsBox'); if (b) b.remove(); }
+    function _otsBtn(label, fn, dark) {
+        return '<button type="button" onclick="' + fn + '" style="min-height:40px;padding:0 16px;border-radius:9px;font-weight:600;cursor:pointer;border:1px solid #d6d6dd;background:' + (dark ? '#16181d;color:#fff' : '#fff;color:#16181d') + ';">' + label + '<\/button>';
+    }
+    var _otsForm = null;
+    function otsCheck(form) {
+        if (form) _otsForm = form;
+        if (!_otsForm || !_otsForm.dealId) return;
+        _otsBox('<div><i class="fas fa-spinner fa-spin"><\/i> Checking the teacher\'s calendar and the deal…<\/div><div style="margin-top:14px;">' + _otsBtn('Not now', 'otsClose()') + '<\/div>');
+        var fail = function(m) { _otsBox('<div style="color:#b91c1c;">' + escapeHtml(m) + '<\/div><div style="display:flex;gap:8px;margin-top:14px;">' + _otsBtn('Check again', 'otsCheck()', true) + _otsBtn('Close', 'otsClose()') + '<\/div>'); };
+        google.script.run.withSuccessHandler(function(r) {
+            if (!document.getElementById('otsBox')) return;
+            if (!r || !r.success) return fail((r && r.message) || 'Could not check.');
+            var row = function(a, b) { return '<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #eef0f3;padding:5px 0;"><span style="color:#596275;">' + a + '<\/span><b style="text-align:right;">' + escapeHtml(b) + '<\/b><\/div>'; };
+            var ok = r.state === 'yes';
+            _otsBox(row('Requested', r.requested) + row('Teacher', r.teacher) + row('Teacher available', ok ? 'Yes' : r.state === 'unknown' ? 'Could not check' : 'No')
+                + (r.why ? '<div style="margin:6px 0;color:#8a4d05;">' + escapeHtml(r.why) + '<\/div>' : '')
+                + row('Onboarding owner', r.ownerEmail) + row('Pending reason', ok ? 'Class booking WIP' : 'Task on TP')
+                + (ok ? '' : row('Task today for', r.taskOwner || '—'))
+                + '<label style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;"><span style="color:#596275;">Full payment received<\/span><select id="otsPaid" style="min-height:36px;border-radius:8px;"><option' + (r.fullPayment === 'Yes' ? ' selected' : '') + '>Yes<\/option><option' + (r.fullPayment !== 'Yes' ? ' selected' : '') + '>No<\/option><\/select><\/label>'
+                + r.blocks.map(function(m) { return '<div style="color:#b91c1c;margin-top:4px;">' + escapeHtml(m) + '<\/div>'; }).join('')
+                + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">' + (r.blocks.length ? _otsBtn('Check again', 'otsCheck()', true) : _otsBtn('Move to 8.1', 'otsApply()', true)) + _otsBtn('Not now', 'otsClose()') + '<\/div>');
+        }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); }).checkOnboardingStage(_otsForm, _otsWho());
+    }
+    function otsApply() {
+        var paid = (document.getElementById('otsPaid') || {}).value || 'No';
+        _otsBox('<div><i class="fas fa-spinner fa-spin"><\/i> Moving the deal…<\/div>');
+        var done = function(ok, m) { otsClose(); showToast(ok ? 'success' : 'error', ok ? 'Deal moved' : 'Not moved', m, 12000); };
+        google.script.run.withSuccessHandler(function(r) { done(!!(r && r.success), (r && r.message) || 'Unknown error'); })
+            .withFailureHandler(function(e) { done(false, (e && e.message) || String(e)); }).applyOnboardingStage(_otsForm, paid, _otsWho());
     }
 
     // Legacy shims
@@ -12043,6 +12090,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V11.19': [
+      "**Onboarding**: after the welcome message, check the teacher's slot and move the deal to 8.1 Schedule Finalisation, with a note and a task when the slot is not available."
+    ],
     'V11.18': [
       "**Sign in**: Use another account is now a button under Continue with Google."
     ],
