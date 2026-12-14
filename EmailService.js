@@ -650,7 +650,8 @@ function sendMigrationEmail(data, attachments = []) {
 
         // --- TP MANAGER UPSKILLING GAP EMAIL + HUBSPOT TASK ---
         if (upskillGaps.length > 0) {
-          const tpEmail = newTeacherInfo.tpManagerEmail || '';
+          const tpCover = _tpCover(newTeacherInfo.manager);
+          const tpEmail = tpCover ? tpCover.email : (newTeacherInfo.tpManagerEmail || '');
           // Email
           try {
             if (tpEmail && isValidEmail(tpEmail)) {
@@ -674,7 +675,7 @@ function sendMigrationEmail(data, attachments = []) {
             const dealId = hsLearnerData.dealId || '';
             // Resolve TP Manager HubSpot owner ID by the teacher's manager name
             const tpManagerName  = newTeacherInfo.manager || '';
-            const tpManagerHsId  = getHubSpotOwnerIdByName(tpManagerName) || '';
+            const tpManagerHsId  = tpCover ? tpCover.ownerId : (getHubSpotOwnerIdByName(tpManagerName) || '');
             Logger.log('[sendMigrationEmail] TP Manager: ' + tpManagerName + ' → HsId: ' + tpManagerHsId);
             createUpskillTaskOnHubSpot(
               data.jlid,
@@ -685,7 +686,7 @@ function sendMigrationEmail(data, attachments = []) {
               dealId,
               data.course || ''
             );
-            notes.push('HubSpot Upskill Task Created for TP Manager: ' + (tpManagerName || 'unknown'));
+            notes.push('HubSpot Upskill Task Created for TP Manager: ' + (tpCover ? tpCover.name + ' (covering Sayani)' : (tpManagerName || 'unknown')));
           } catch(hte) {
             Logger.log('[sendMigrationEmail] HubSpot task failed: ' + hte.message);
             notes.push('HubSpot Upskill Task Failed: ' + hte.message);

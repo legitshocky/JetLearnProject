@@ -239,6 +239,7 @@ function getPaymentReceivedDeals() {
     }
 
     var json  = JSON.parse(resp.getContentText());
+    var sent  = PropertiesService.getScriptProperties().getProperties();
     var deals = (json.results || []).map(function(r) {
       var p    = r.properties;
       var jlid = p.jetlearner_id || '';
@@ -270,7 +271,8 @@ function getPaymentReceivedDeals() {
         subject:         _obcSubject(jlid),
         watiChatLink:    p.timelines_chat_link            || '',
         practiceDocLink: p.learner_practice_document_link || '',
-        dealstage:       p.dealstage                      || ''
+        dealstage:       p.dealstage                      || '',
+        welcomeSent:     !!sent['OBC_SENT_' + p.hs_object_id]
       };
     });
 
@@ -397,6 +399,7 @@ function runOnboardingChecklist(dealId, extraData) {
           { name: 'text',    value: subject     }
         ]);
         watiSent = !!(wRes && wRes.success);
+        if (watiSent) PropertiesService.getScriptProperties().setProperty('OBC_SENT_' + dealId, new Date().toISOString());   // never send twice by mistake
         if (!watiSent) {
           errors.push('WATI failed: ' + (wRes && wRes.error ? wRes.error : 'Unknown'));
         }

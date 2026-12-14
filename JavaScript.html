@@ -4844,6 +4844,7 @@ function collectEmailFormData(emailType) {
                         practiceDocUrl   : ''
                     };
 
+                    _otsSteps = [['Welcome email and WhatsApp', true, '']]; _otsNeedSent = false;
                     otsCheck(Object.assign({}, fd));   // then offer the move to 8.1
 
                     // Fire-and-forget: create doc + post note (background, non-blocking)
@@ -4923,32 +4924,144 @@ function collectEmailFormData(emailType) {
     function _otsBtn(label, fn, dark) {
         return '<button type="button" onclick="' + fn + '" style="min-height:40px;padding:0 16px;border-radius:9px;font-weight:600;cursor:pointer;border:1px solid #d6d6dd;background:' + (dark ? '#16181d;color:#fff' : '#fff;color:#16181d') + ';">' + label + '<\/button>';
     }
-    var _otsForm = null;
+    var _otsForm = null, _otsSteps = [], _otsNeedSent = false, _otsAsk = null;
+    function _otsStepList(last) {
+        var icon = function(ok) { return ok === true ? '<span style="color:#15803d;">✓<\/span>' : ok === false ? '<span style="color:#b91c1c;">✗<\/span>' : '<span style="color:#94a3b8;">○<\/span>'; };
+        return '<div style="margin-bottom:10px;">' + _otsSteps.concat(last).map(function(s) {
+            return '<div style="display:flex;gap:8px;">' + icon(s[1]) + '<span>' + escapeHtml(s[0]) + (s[2] ? '<span style="color:#8a4d05;"> — ' + escapeHtml(s[2]) + '<\/span>' : '') + '<\/span><\/div>';
+        }).join('') + '<\/div>';
+    }
+    function _otsSelect(id, label, options, chosen) {
+        return '<label style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;"><span style="color:#596275;">' + escapeHtml(label) + '<\/span>'
+            + (options && options.length
+                ? '<select id="' + id + '" style="min-height:36px;border-radius:8px;max-width:230px;"><option value="">Choose…<\/option>' + options.map(function(o) { return '<option value="' + escapeHtml(o.value) + '"' + (o.value === chosen ? ' selected' : '') + '>' + escapeHtml(o.label) + '<\/option>'; }).join('') + '<\/select>'
+                : '<input id="' + id + '" value="' + escapeHtml(chosen || '') + '" style="min-height:36px;border:1px solid #d6d6dd;border-radius:8px;padding:0 8px;width:230px;">')
+            + '<\/label>';
+    }
     function otsCheck(form) {
         if (form) _otsForm = form;
         if (!_otsForm || !_otsForm.dealId) return;
-        _otsBox('<div><i class="fas fa-spinner fa-spin"><\/i> Checking the teacher\'s calendar and the deal…<\/div><div style="margin-top:14px;">' + _otsBtn('Not now', 'otsClose()') + '<\/div>');
-        var fail = function(m) { _otsBox('<div style="color:#b91c1c;">' + escapeHtml(m) + '<\/div><div style="display:flex;gap:8px;margin-top:14px;">' + _otsBtn('Check again', 'otsCheck()', true) + _otsBtn('Close', 'otsClose()') + '<\/div>'); };
+        _otsBox(_otsStepList([['Checking the teacher\'s slot and the deal…', null, '']]) + _otsBtn('Not now', 'otsClose()'));
+        var fail = function(m) { _otsBox(_otsStepList([['Checking the deal', false, m]]) + '<div style="display:flex;gap:8px;">' + _otsBtn('Try again', 'otsCheck()', true) + _otsBtn('Close', 'otsClose()') + '<\/div>'); };
         google.script.run.withSuccessHandler(function(r) {
             if (!document.getElementById('otsBox')) return;
             if (!r || !r.success) return fail((r && r.message) || 'Could not check.');
-            var row = function(a, b) { return '<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #eef0f3;padding:5px 0;"><span style="color:#596275;">' + a + '<\/span><b style="text-align:right;">' + escapeHtml(b) + '<\/b><\/div>'; };
-            var ok = r.state === 'yes';
-            _otsBox(row('Requested', r.requested) + row('Teacher', r.teacher) + row('Teacher available', ok ? 'Yes' : r.state === 'unknown' ? 'Could not check' : 'No')
-                + (r.why ? '<div style="margin:6px 0;color:#8a4d05;">' + escapeHtml(r.why) + '<\/div>' : '')
-                + row('Onboarding owner', r.ownerEmail) + row('Pending reason', ok ? 'Class booking WIP' : 'Task on TP')
-                + (ok ? '' : row('Task today for', r.taskOwner || '—'))
-                + '<label style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;"><span style="color:#596275;">Full payment received<\/span><select id="otsPaid" style="min-height:36px;border-radius:8px;"><option' + (r.fullPayment === 'Yes' ? ' selected' : '') + '>Yes<\/option><option' + (r.fullPayment !== 'Yes' ? ' selected' : '') + '>No<\/option><\/select><\/label>'
-                + r.blocks.map(function(m) { return '<div style="color:#b91c1c;margin-top:4px;">' + escapeHtml(m) + '<\/div>'; }).join('')
-                + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">' + (r.blocks.length ? _otsBtn('Check again', 'otsCheck()', true) : _otsBtn('Move to 8.1', 'otsApply()', true)) + _otsBtn('Not now', 'otsClose()') + '<\/div>');
+            _otsAsk = r;
+            var auto = r.state !== 'unknown';
+            var steps = [['Teacher slot checked', auto ? true : false, auto ? '' : (r.why || 'answer below')], ['Move to 8.1', null, '']];
+            if (r.blocked) return _otsBox(_otsStepList(steps) + '<div style="color:#b91c1c;margin-bottom:10px;">' + escapeHtml(r.blocked) + '<\/div>' + _otsBtn('Close', 'otsClose()'));
+            var html = _otsStepList(steps) + (auto && r.why ? '<div style="color:#8a4d05;margin-bottom:6px;">' + escapeHtml(r.why) + '<\/div>' : '')
+                + (r.teacherOptions ? _otsSelect('otsTeacher', 'Teacher', r.teacherOptions, '') : '<div style="display:flex;justify-content:space-between;"><span style="color:#596275;">Teacher<\/span><b>' + escapeHtml(r.teacher) + '<\/b><\/div>')
+                + _otsSelect('otsTime', 'Requested day and time (CET)', null, r.requested)
+                + _otsSelect('otsAvail', 'Is the teacher available?', [{ value: 'yes', label: 'Yes' }, { value: 'closed', label: 'No, slot not open' }, { value: 'taken', label: 'No, another learner there' }], auto ? r.state : '')
+                + '<div id="otsAltBlock"><\/div>'
+                + '<div id="otsShare" style="margin:6px 0;">' + _otsBtn('No fixed time? Share open slots', 'otsSlots()') + '<\/div>'
+                + (r.ownerOptions ? _otsSelect('otsOwner', 'Onboarding owner', r.ownerOptions, '') : '')
+                + (r.managerOptions ? _otsSelect('otsManager', 'Task goes to (if not available)', r.managerOptions, '') : '<div style="display:flex;justify-content:space-between;"><span style="color:#596275;">Task goes to (if not available)<\/span><b>' + escapeHtml(r.taskOwner) + '<\/b><\/div>')
+                + r.missing.map(function(m) { return _otsSelect('otsF_' + m.name, m.label, m.options, ''); }).join('')
+                + _otsSelect('otsPaid', 'Full payment received', [{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }], r.fullPayment)
+                + (_otsNeedSent ? '<label style="display:flex;gap:8px;align-items:center;padding:8px 0;"><input type="checkbox" id="otsSent">I have sent the welcome message myself<\/label>' : '')
+                + '<div id="otsErr" style="color:#b91c1c;margin-top:6px;"><\/div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">' + _otsBtn('Move to 8.1', 'otsApply()', true) + _otsBtn('Not now', 'otsClose()') + '<\/div>';
+            _otsBox(html);
+            _otsAlt = { parent: '', teacher: '', name: '' };
+            var sel = document.getElementById('otsAvail');
+            if (sel) { sel.onchange = function() { _otsAlt = { parent: '', teacher: '', name: '' }; otsAltDraw(); }; otsAltDraw(); }
         }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); }).checkOnboardingStage(_otsForm, _otsWho());
     }
+    // Teacher not available: would the parent take another one? If so, find who is free.
+    var _otsAlt = { parent: '', teacher: '', name: '' };
+    function otsAltDraw() {
+        var box = document.getElementById('otsAltBlock'), sel = document.getElementById('otsAvail');
+        if (!box || !sel) return;
+        if (!sel.value || sel.value === 'yes') { box.innerHTML = ''; return; }
+        box.innerHTML = '<div style="background:#fdf0d9;border-radius:10px;padding:10px 12px;margin:6px 0;"><div style="font-weight:600;margin-bottom:6px;">Is an alternate teacher OK? (your call)<\/div>'
+            + '<div style="display:flex;gap:8px;">' + _otsBtn('Yes, find teachers', 'otsParent(\'yes\')', _otsAlt.parent === 'yes') + _otsBtn('No', 'otsParent(\'no\')', _otsAlt.parent === 'no') + '<\/div>'
+            + '<div id="otsAltList" style="margin-top:8px;">' + (_otsAlt.parent === 'no' ? 'The manager gets a task to open this slot.' : '') + '<\/div><\/div>';
+    }
+    function otsParent(answer) {
+        _otsAlt = { parent: answer, teacher: '', name: '' };
+        otsAltDraw();
+        if (answer !== 'yes') return;
+        var list = document.getElementById('otsAltList'), started = Date.now();
+        list.innerHTML = '<i class="fas fa-spinner fa-spin"><\/i> Looking for free teachers (up to a minute)…';
+        google.script.run.withSuccessHandler(function(r) {
+            if (!list.isConnected || _otsAlt.parent !== 'yes') return;
+            if (!r || !r.success) { list.textContent = (r && r.message) || 'Could not search.'; return; }
+            _otsAlt.list = r.teachers;
+            var secs = Math.round((Date.now() - started) / 1000);
+            list.innerHTML = r.teachers.length
+                ? '<div style="margin-bottom:4px;">Free at this time, ready for ' + escapeHtml(r.course) + ' (' + secs + 's):<\/div>' + r.teachers.map(function(t, i) {
+                    return '<label style="display:flex;gap:8px;align-items:center;padding:4px 0;"><input type="radio" name="otsAltT" onchange="otsPickAlt(' + i + ')"><span><b>' + escapeHtml(t.name) + '<\/b> · ' + escapeHtml(t.progress) + (t.audit ? ' · audit ' + t.audit : '') + '<\/span><\/label>';
+                  }).join('')
+                : 'No free teacher found (' + r.checked + ' checked, ' + secs + 's). The manager gets a task to open a slot or provide a teacher.';
+        }).withFailureHandler(function(e) { list.textContent = (e && e.message) || String(e); }).findAlternateTeachers(_otsForm, _otsWho());
+    }
+    function otsPickAlt(i) { var t = (_otsAlt.list || [])[i]; if (t) { _otsAlt.teacher = t.value; _otsAlt.name = t.name; } }
+    // No agreed time: show the teacher's free weekly slots, pick up to three, send them to the parent.
+    var _otsSlotList = [];
+    function _otsTeacherName() {
+        if (_otsAlt.name) return _otsAlt.name;
+        var sel = document.getElementById('otsTeacher');
+        return sel ? (sel.value ? sel.options[sel.selectedIndex].text : '') : ((_otsAsk && _otsAsk.teacher) || '');
+    }
+    function otsSlots() {
+        var box = document.getElementById('otsShare'), teacher = _otsTeacherName();
+        if (!box) return;
+        if (!teacher) { document.getElementById('otsErr').textContent = 'Choose the teacher first.'; return; }
+        box.innerHTML = '<i class="fas fa-spinner fa-spin"><\/i> Checking ' + escapeHtml(teacher) + '\'s calendar, 3 weeks back and 4 ahead…';
+        google.script.run.withSuccessHandler(function(r) {
+            if (!box.isConnected) return;
+            if (!r || !r.success) { box.innerHTML = '<div style="color:#b91c1c;">' + escapeHtml((r && r.message) || 'Could not check.') + '<\/div>' + _otsBtn('Try again', 'otsSlots()'); return; }
+            _otsSlotList = r.slots; _otsForm.shareTeacher = r.teacher;
+            if (!r.slots.length) { box.innerHTML = '<div style="color:#8a4d05;">' + escapeHtml(r.teacher) + ' has no free slot. Choose another teacher, or move to 8.1 so the manager gets the task.<\/div>'; return; }
+            box.innerHTML = '<div style="background:#f4f4f6;border-radius:10px;padding:10px 12px;"><div style="font-weight:600;">Free with ' + escapeHtml(r.teacher) + ' — pick up to 3<\/div>'
+                + '<div style="max-height:170px;overflow:auto;margin:6px 0;">' + r.slots.map(function(x, i) {
+                    return '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" class="otsSlot" value="' + i + '"' + (i < 3 ? ' checked' : '') + '><span>' + escapeHtml(x.parent) + (x.parent === x.cet ? '' : ' <span style="color:#596275;">(' + escapeHtml(x.cet) + ')<\/span>') + '<\/span><\/label>';
+                  }).join('') + '<\/div>'
+                + '<label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="otsPref" checked>With fewer than 3, ask for their preference<\/label>'
+                + '<div id="otsShareMsg" style="margin:6px 0;color:#b91c1c;"><\/div>' + _otsBtn('Send slots to parent', 'otsSendSlots()', true) + '<\/div>';
+        }).withFailureHandler(function(e) { box.innerHTML = '<div style="color:#b91c1c;">' + escapeHtml((e && e.message) || String(e)) + '<\/div>' + _otsBtn('Try again', 'otsSlots()'); }).getShareSlots(teacher, _otsForm);
+    }
+    function otsSendSlots() {
+        var msg = document.getElementById('otsShareMsg'), box = document.getElementById('otsShare');
+        var picked = Array.from(document.querySelectorAll('#otsShare .otsSlot:checked')).map(function(c) { return _otsSlotList[+c.value]; });
+        if (!picked.length || picked.length > 3) { msg.textContent = 'Pick 1 to 3 slots.'; return; }
+        if (!confirm('Send these slots to the parent on WhatsApp?\n\n' + picked.map(function(x) { return x.parent; }).join('\n'))) return;
+        var pref = document.getElementById('otsPref').checked;
+        var button = box.querySelector('button'); button.disabled = true;
+        msg.style.color = '#596275'; msg.textContent = 'Sending…';
+        var fail = function(m) { button.disabled = false; msg.style.color = '#b91c1c'; msg.textContent = m; };
+        google.script.run.withSuccessHandler(function(r) {
+            if (!r || !r.success) return fail((r && r.message) || 'Not sent.');
+            box.innerHTML = '<div style="color:#15803d;">' + escapeHtml(r.message) + '<\/div>';
+        }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); })
+          .sendShareSlots(Object.assign({}, _otsForm, { teacherName: _otsForm.shareTeacher }), picked, pref);
+    }
     function otsApply() {
-        var paid = (document.getElementById('otsPaid') || {}).value || 'No';
-        _otsBox('<div><i class="fas fa-spinner fa-spin"><\/i> Moving the deal…<\/div>');
-        var done = function(ok, m) { otsClose(); showToast(ok ? 'success' : 'error', ok ? 'Deal moved' : 'Not moved', m, 12000); };
-        google.script.run.withSuccessHandler(function(r) { done(!!(r && r.success), (r && r.message) || 'Unknown error'); })
-            .withFailureHandler(function(e) { done(false, (e && e.message) || String(e)); }).applyOnboardingStage(_otsForm, paid, _otsWho());
+        var v = function(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+        var err = document.getElementById('otsErr');
+        var sent = document.getElementById('otsSent');
+        if (sent && !sent.checked) { err.textContent = 'Send the welcome message first, then tick the box.'; return; }
+        var answers = { teacher: v('otsTeacher'), owner: v('otsOwner'), manager: v('otsManager'), requested: v('otsTime'), fullPayment: v('otsPaid') || 'No', fields: {} };
+        // only a changed or missing answer counts as "answered by hand"
+        if (v('otsAvail') && v('otsAvail') !== _otsAsk.state) answers.available = v('otsAvail');
+        else if (!v('otsAvail')) { err.textContent = 'Please answer: is the teacher available?'; return; }
+        if (v('otsAvail') !== 'yes') {
+            if (!_otsAlt.parent) { err.textContent = 'Please answer: is an alternate teacher OK?'; return; }
+            answers.parentAlt = _otsAlt.parent;
+            if (_otsAlt.teacher) { answers.alternateFor = _otsAsk.teacher; answers.teacher = _otsAlt.teacher; answers.available = 'yes'; }
+            else if (_otsAlt.parent === 'yes' && _otsAlt.list && _otsAlt.list.length) { err.textContent = 'Pick one of the free teachers, or answer No.'; return; }
+        }
+        (_otsAsk.missing || []).forEach(function(m) { answers.fields[m.name] = v('otsF_' + m.name); });
+        var buttons = document.querySelectorAll('#otsBox button');
+        buttons.forEach(function(b) { b.disabled = true; });
+        err.style.color = '#596275'; err.textContent = 'Moving the deal…';
+        var fail = function(m) { buttons.forEach(function(b) { b.disabled = false; }); err.style.color = '#b91c1c'; err.textContent = m; };
+        google.script.run.withSuccessHandler(function(r) {
+            if (!r || !r.success) return fail((r && r.message) || 'Unknown error');
+            _otsBox(_otsStepList([['Teacher slot checked', true, ''], ['Moved to 8.1', true, '']]) + '<div style="margin-bottom:12px;">' + escapeHtml(r.message) + '<\/div>' + _otsBtn('Done', 'otsClose()', true));
+            if (typeof loadOnboardingChecklist === 'function' && document.getElementById('obcRunBtn_' + _otsForm.dealId)) loadOnboardingChecklist();
+        }).withFailureHandler(function(e) { fail((e && e.message) || String(e)); }).applyOnboardingStage(_otsForm, answers, _otsWho());
     }
 
     // Legacy shims
@@ -12090,6 +12203,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V11.24': [
+      "**Share slots**: fixed the \"Out of memory\" error when reading calendars."
+    ],
+    'V11.23': [
+      "**Share slots**: the parent gets the times in their own time zone."
+    ],
+    'V11.22': [
+      "**Share slots**: with no agreed time, see the teacher's free weekly slots and send up to three to the parent.",
+      "**Alternate teacher**: when the teacher is not available, say whether the parent will take another one and the app finds who is free.",
+      "**Onboarding note**: the teacher slot answer is added to the onboarding note instead of a second note.",
+      "**Upskilling**: while Sayani is away (to 31 January 2027), their upskilling tasks and emails go to Anusha."
+    ],
+    'V11.21': [
+      "**Onboarding**: one button per learner that sends the welcome and moves the deal to 8.1, showing each step. Anything the app cannot work out is asked on screen."
+    ],
+    'V11.20': [
+      "**Onboarding card**: the move to 8.1 now also follows Send Welcome + Create Doc + Post Note, and has its own button that sends nothing."
+    ],
     'V11.19': [
       "**Onboarding**: after the welcome message, check the teacher's slot and move the deal to 8.1 Schedule Finalisation, with a note and a task when the slot is not available."
     ],
@@ -24031,7 +24162,7 @@ function _obcRenderCard(d) {
     + '<div style="margin-bottom:0.6rem;">'
       + '<label style="font-size:0.73rem;color:#64748b;display:block;margin-bottom:3px;">Payment Received (amount only, no symbol)<\/label>'
       + '<div style="display:flex;gap:6px;">'
-        + '<input type="number" id="obcAmtRcv_' + did + '" class="form-control" style="font-size:0.82rem;padding:5px 8px;flex:2;" placeholder="e.g. 100" value="' + escapeHtml(String(d.amount || '')) + '" min="0">'
+        + '<input type="number" id="obcAmtRcv_' + did + '" class="form-control" style="font-size:0.82rem;padding:5px 8px;flex:2;" placeholder="e.g. 100" value="' + escapeHtml(String(d.amount || '')) + '" min="0" data-total="' + escapeHtml(String(d.amount || '')) + '" oninput="obcPayType(\'' + did + '\')">'
         + '<select id="obcPmtType_' + did + '" class="form-control form-select" style="font-size:0.82rem;padding:5px 8px;flex:1;">'
           + '<option value="full">Full Paid<\/option>'
           + '<option value="token">Token<\/option>'
@@ -24072,8 +24203,8 @@ function _obcRenderCard(d) {
     + '<\/div>'
 
     // Run button
-    + '<button class="btn btn-primary" style="width:100%;font-size:0.82rem;" id="obcRunBtn_' + did + '" onclick="obcRunChecklist(\'' + did + '\')">'
-      + '<i class="fas fa-paper-plane" style="margin-right:6px;"><\/i>Send Welcome + Create Doc + Post Note'
+    + '<button class="btn btn-primary" style="width:100%;font-size:0.82rem;" id="obcRunBtn_' + did + '" data-jlid="' + escapeHtml(d.jlid || '') + '" data-learner="' + escapeHtml(d.learnerName || '') + '" data-sent="' + (d.welcomeSent ? '1' : '') + '" onclick="obcStart(\'' + did + '\')">'
+      + '<i class="fas fa-paper-plane" style="margin-right:6px;"><\/i>' + (d.welcomeSent ? 'Welcome sent · Move to 8.1' : 'Onboard and move to 8.1')
     + '<\/button>'
   + '<\/div>';
 }
@@ -24117,7 +24248,7 @@ function obcFetchFromNotes(dealId) {
       }
       if (d.amountReceived) {
         var arEl = document.getElementById('obcAmtRcv_' + dealId);
-        if (arEl) { arEl.value = d.amountReceived; filled.push('amount received'); }
+        if (arEl) { arEl.value = d.amountReceived; obcPayType(dealId); filled.push('amount received'); }
       }
       if (d.paymentType) {
         var ptEl = document.getElementById('obcPmtType_' + dealId);
@@ -24136,9 +24267,40 @@ function obcFetchFromNotes(dealId) {
     .fetchOnboardingInfoFromNotes(dealId);
 }
 
+// Amount left as the deal amount = paid in full. Changed = an instalment.
+function obcPayType(dealId) {
+  var el = document.getElementById('obcAmtRcv_' + dealId), type = document.getElementById('obcPmtType_' + dealId);
+  if (!el || !type) return;
+  var total = parseFloat(el.getAttribute('data-total')), got = parseFloat(el.value);
+  if (!isNaN(total) && !isNaN(got)) type.value = got === total ? 'full' : 'token';
+}
+
+// The card's values in the shape the 8.1 check reads. Read before the list reloads.
+function _obcOtsForm(dealId) {
+  var v = function(id) { var el = document.getElementById(id + '_' + dealId); return el ? String(el.value || '').trim() : ''; };
+  var btn = document.getElementById('obcRunBtn_' + dealId);
+  var sessions = Array.from(document.querySelectorAll('#obcSchedule_' + dealId + ' .obc-sched-row')).map(function(row) {
+    var day = row.querySelector('.obc-sched-day').value, time = row.querySelector('.obc-sched-time').value;
+    if (!day || !time) return null;
+    var t = time.split(':'), h = parseInt(t[0], 10);
+    return { day: day, time: (h % 12 || 12) + ':' + (t[1] || '00') + ' ' + (h >= 12 ? 'PM' : 'AM') };
+  }).filter(Boolean);
+  return { dealId: dealId, jlid: btn ? btn.getAttribute('data-jlid') : '', learnerName: btn ? btn.getAttribute('data-learner') : '',
+    teacherName: v('obcTeacher').replace(/^TJL\d+\s*-\s*/i, ''), selectedTimezone: v('obcTzCustom') || v('obcTz'), classSessions: sessions,
+    isTokenPayment: v('obcPmtType') === 'token', amountReceived: v('obcAmtRcv'), course: v('obcCourse') };
+}
+// One button. If this app has not sent the welcome for this deal, ask: send it now, or was it sent already?
+function obcStart(dealId) {
+  var btn = document.getElementById('obcRunBtn_' + dealId), form = _obcOtsForm(dealId);
+  _otsSteps = []; _otsNeedSent = false; _otsForm = form;
+  if (btn && btn.getAttribute('data-sent')) { _otsSteps = [['Welcome WhatsApp', true, 'sent earlier']]; return otsCheck(); }
+  _otsBox('<div style="margin-bottom:12px;">Send the welcome WhatsApp, create the practice doc and post the note now?<\/div><div style="display:flex;gap:8px;flex-wrap:wrap;">'
+    + _otsBtn('Send and continue', 'otsClose();obcRunChecklist(\'' + dealId + '\')', true) + _otsBtn('Already sent, just move', 'otsCheck()') + _otsBtn('Cancel', 'otsClose()') + '<\/div>');
+}
+
 function obcRunChecklist(dealId) {
   var btn = document.getElementById('obcRunBtn_' + dealId);
-  var btnLabel = '<i class="fas fa-paper-plane" style="margin-right:6px;"><\/i>Send Welcome + Create Doc + Post Note';
+  var btnLabel = btn ? btn.innerHTML : '';
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:6px;"><\/i>Running...'; }
 
   // Collect editable values from card inputs
@@ -24185,11 +24347,14 @@ function obcRunChecklist(dealId) {
   if (courseName)     extraData.course         = courseName;
   if (timezone)       extraData.timezone       = timezone;
 
+  var otsForm = _obcOtsForm(dealId);
   google.script.run
     .withSuccessHandler(function(res) {
       if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; }
       if (!res || !res.success) {
-        showToast('error', 'Checklist Failed', (res && res.errors && res.errors[0]) || 'Unknown error');
+        var why = (res && res.errors && res.errors[0]) || 'Unknown error';
+        showToast('error', 'Checklist Failed', why);
+        _otsSteps = [['Welcome WhatsApp, practice doc and note', false, why]]; _otsNeedSent = true; otsCheck(otsForm);   // carry on by hand
         return;
       }
       var parts = [];
@@ -24200,10 +24365,15 @@ function obcRunChecklist(dealId) {
       var warn = res.errors && res.errors.length ? ' — ' + res.errors.join(', ') : '';
       showToast(warn ? 'warning' : 'success', 'Checklist Done', parts.join(' · ') + warn);
       loadOnboardingChecklist();
+      var why = (res.errors || []).join(', ');
+      _otsSteps = [['Welcome WhatsApp', !!res.watiSent, res.watiSent ? '' : why], ['Chat link', !!res.chatLinkUpdated, ''], ['Practice doc', !!res.practiceDocUrl, ''], ['Note', !!res.noteSent, '']];
+      _otsNeedSent = !res.watiSent;
+      otsCheck(otsForm);
     })
     .withFailureHandler(function(err) {
       if (btn) { btn.disabled = false; btn.innerHTML = btnLabel; }
       showToast('error', 'Checklist Error', err && err.message ? err.message : String(err));
+      _otsSteps = [['Welcome WhatsApp, practice doc and note', false, (err && err.message) || String(err)]]; _otsNeedSent = true; otsCheck(otsForm);
     })
     .runOnboardingChecklist(dealId, extraData);
 }

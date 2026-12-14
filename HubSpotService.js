@@ -2839,6 +2839,8 @@ function createUpskillTaskOnHubSpot(jlid, teacherName, learnerName, tpManagerHsI
 
     // Use the HS internal owner ID directly (from teacher_manager property / HS User Values sheet)
     var ownerId = tpManagerHsId ? String(tpManagerHsId) : null;
+    var cover = _tpCover('', ownerId);
+    if (cover) ownerId = cover.ownerId;
 
     // Due date: 7 days from now
     var dueDate = new Date();

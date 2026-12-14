@@ -1012,7 +1012,8 @@ function requestTPUpskilling(jlid, teacherName, courseName, fastPace) {
         var hsRes = fetchHubspotByJlid(jlid);
         if (hsRes.success) dealId = hsRes.data.dealId || '';
       } catch(he) {}
-      var tpManagerHsId = tpManagerName ? (getHubSpotOwnerIdByName(tpManagerName) || '') : '';
+      var cover = _tpCover(tpManagerName);
+      var tpManagerHsId = cover ? cover.ownerId : (tpManagerName ? (getHubSpotOwnerIdByName(tpManagerName) || '') : '');
       createUpskillTaskOnHubSpot(
         jlid, teacherName, learnerName || jlid,
         tpManagerHsId, [courseName], dealId
@@ -1022,6 +1023,8 @@ function requestTPUpskilling(jlid, teacherName, courseName, fastPace) {
     }
 
     // Send email to TP Manager if we have their email
+    var mailCover = _tpCover(tpManagerName);
+    if (mailCover) { tpManagerEmail = mailCover.email; tpManagerName = mailCover.name; }
     if (tpManagerEmail) {
       try {
         var urgency = fastPace ? '[FAST-PACE] ' : '[UPSKILL NEEDED] ';
