@@ -2958,6 +2958,55 @@ document.addEventListener('DOMContentLoaded', bgPlaceBell);
       toast.querySelector('.toast-close').addEventListener('click', () => { clearTimeout(timer); toast.remove(); });
     }
 
+// ── SOPs ──
+function sopCall(fn, id, btn, ok) {
+    var label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Opening…';
+    var done = function() { btn.disabled = false; btn.textContent = label; };
+    google.script.run
+        .withSuccessHandler(function(res) { done(); ok(res); })
+        .withFailureHandler(function(e) { done(); showToast('error', 'SOP not opened', (e && e.message) || String(e)); })
+        [fn](sessionStorage.getItem('sessionToken') || '', id);
+}
+
+function sopHide() {
+    var frame = document.getElementById('sopFrame');
+    frame.style.display = 'none';
+    frame.srcdoc = '';
+    document.body.classList.remove('sop-reading');
+    document.querySelectorAll('[data-sop-read]').forEach(function(b) { b.textContent = 'Read'; b.removeAttribute('data-open'); });
+}
+
+function sopOpen(id, btn) {
+    if (btn.hasAttribute('data-open')) { sopHide(); return; }
+    sopCall('getSopPage', id, btn, function(html) {
+        sopHide();
+        // Inside the frame: in-page menu links scroll, outside links open a new tab.
+        var helper = '<scr' + 'ipt>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");'
+            + 'if(h.charAt(0)==="#"){e.preventDefault();var t=document.getElementById(h.slice(1));if(t)window.scrollTo(0,t.getBoundingClientRect().top+window.scrollY-50);}else{a.target="_blank";}},true);</scr' + 'ipt>';
+        var frame = document.getElementById('sopFrame');
+        frame.srcdoc = html.replace('</body>', function() { return helper + '</body>'; });
+        frame.style.display = 'block';
+        document.body.classList.add('sop-reading');
+        window.scrollTo(0, 0);
+        btn.textContent = 'Hide';
+        btn.setAttribute('data-open', '1');
+    });
+}
+
+function sopDownload(id, btn) {
+    sopCall('getSopPdf', id, btn, function(b64) {
+        var bytes = Uint8Array.from(atob(b64), function(c) { return c.charCodeAt(0); });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        link.download = 'JetLearn-' + id.charAt(0).toUpperCase() + id.slice(1) + '-SOP.pdf';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(link.href); }, 10000);
+    });
+}
+
 function switchPage(pageId, context = null) {
     // TP managers only get the TP Workspace and Teacher Intelligence
     if (window._isTPManager && ['tpHomePage', 'tpWorkspacePage', 'loadPage', 'personaPage', 'historyPage', 'teachersPage', 'coursesPage', 'teacherProfilePage'].indexOf(pageId) === -1) pageId = 'tpHomePage';
@@ -4411,9 +4460,9 @@ function fetchHubspotData(jlidInputEl, learnerNameInputEl, courseInputEl, ageInp
 // New Communication launcher — clicking a card replaces the grid with the
 // form in place (full-page takeover), not a slide-over drawer.
 var COMM_PANEL_TITLES = {
-    onboarding:      'New Learner Onboarding',
+    onboarding:      'New Learner: Teacher Email',
     migration:       'Learner Migration',
-    onboardingParent:'Onboarding Email & Invoice Generator',
+    onboardingParent:'Parent Welcome & Invoice',
     minecraft:       'Minecraft Email',
     roblox:          'Roblox Email',
     installation:    'Installation Email',
@@ -4429,6 +4478,16 @@ function commOpenPanel(tabId) {
     if (title) title.textContent = COMM_PANEL_TITLES[tabId] || 'New Communication';
     wrapper.classList.add('open');
     if (grid) grid.style.display = 'none';
+    var toggle = document.getElementById('onbToggle');
+    if (toggle) {
+        toggle.style.display = (tabId === 'onboarding' || tabId === 'onboardingParent') ? 'flex' : 'none';
+        toggle.querySelectorAll('[data-onb]').forEach(function(b) {
+            var on = b.getAttribute('data-onb') === tabId;
+            b.classList.toggle('btn-primary', on);
+            b.classList.toggle('btn-outline', !on);
+            b.setAttribute('aria-pressed', on);
+        });
+    }
     window.scrollTo(0, 0);
     initFormRailScrollspy(tabId);
 }
@@ -12205,6 +12264,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- All Changelog Data from Version 1 to 25 ---
   const changelogData = {
+    'V11.34': [
+      "**New Communication**: one card, Parent Welcome & Invoice, replaces the two onboarding cards. A switch inside it opens the teacher email."
+    ],
+    'V11.33': [
+      "**SOPs**: the app no longer scrolls behind an open SOP."
+    ],
+    'V11.32': [
+      "**SOPs**: one scroll bar while reading; the footer stays at the bottom."
+    ],
+    'V11.31': [
+      "**SOPs**: Onboarding now reads as a web page with quick checks and situations. Read turns into Hide to close an SOP."
+    ],
+    'V11.30': [
+      "**SOPs page**: Onboarding, Migration, and Kits and Gift Cards SOPs can be read in the app or downloaded as PDF. Open JetLearn SOP at the bottom of the page."
+    ],
+    'V11.29': [
+      "**Form quality**: teachers may fill the migration form for a course change only. Any other reason, or a JLID that matches no learner, is flagged, emailed (CLS and TP copied) and cancelled, with a monthly report per teacher. Starts switched off."
+    ],
+    'V11.28': [
+      "**Parent onboarding email**: the detail boxes are solid white, so the text reads clearly over the sketch background."
+    ],
+    'V11.27': [
+      "**Certificate note**: the ticket note names the course just completed, not the new one."
+    ],
+    'V11.26': [
+      "**Auto migration**: on a course change the parent now gets the new course name, not the old one."
+    ],
     'V11.25': [
       "**Command centre**: Open and Run now load the migration form for that learner.",
       "**Hold a slot**: reserve a teacher's time for 48 hours while the parent decides. It releases itself, or press Release."
@@ -15425,7 +15511,7 @@ function onbSummaryRender() {
   var teacher = _migSel('onboardingTeacher');
   items.push(teacher ? ['ok', 'Teacher emailed: ' + teacher, 'CLS manager and TP manager in copy'] : ['wn', 'No teacher selected', '']);
   if (sessions.length) items.push(['ok', 'Schedule in the email', (_migSel('onboardingCourse') ? _migSel('onboardingCourse') + ' · ' : '') + sessions.join(', ')]);
-  items.push(['off', 'Parent not messaged', 'Use Onboarding Email & Invoice Generator for the parent']);
+  items.push(['off', 'Parent not messaged', 'Use Parent Welcome & Invoice for the parent']);
   items.push(['off', 'Deal not changed, classes not booked', '']);
   _onbPaint('onbSummaryList', items);
 }
@@ -16034,8 +16120,63 @@ function triSetView(view) {
   _triView = view;
   document.getElementById('triListView').style.display = view === 'list' ? '' : 'none';
   document.getElementById('triOverview').style.display = view === 'overview' ? '' : 'none';
+  var fq = document.getElementById('triForms'); if (fq) fq.style.display = view === 'forms' ? '' : 'none';
+  if (view === 'forms') wfLoad('');
   _triOverviewDraw();
   migStagesRender();
+}
+
+// ── Form quality: teachers who filled the migration form wrongly ──
+var _wfData = null, _wfPreview = null;
+function wfLoad(month) {
+  var box = document.getElementById('triForms');
+  if (!box) return;
+  box.innerHTML = '<div style="padding:14px;color:#596275;"><i class="fas fa-spinner fa-spin"><\/i> Loading the report…<\/div>';
+  google.script.run.withSuccessHandler(function(r) { _wfData = r; wfDraw(); })
+    .withFailureHandler(function(e) { box.textContent = (e && e.message) || String(e); }).getWrongFormReport(month);
+}
+function wfDraw() {
+  var box = document.getElementById('triForms'), r = _wfData;
+  if (!box || !r) return;
+  if (!r.success) { box.textContent = r.message || 'Could not load.'; return; }
+  var btn = 'border:1px solid #dcdce2;background:#fff;color:#17171c;border-radius:8px;padding:6px 11px;font-size:0.82rem;font-weight:600;cursor:pointer;';
+  var months = (r.months.indexOf(r.month) > -1 ? r.months : [r.month].concat(r.months));
+  var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">'
+    + '<select class="form-control form-select" style="width:auto;font-size:0.86rem;" onchange="wfLoad(this.value)">' + months.map(function(m) { return '<option' + (m === r.month ? ' selected' : '') + '>' + escapeHtml(m) + '<\/option>'; }).join('') + '<\/select>'
+    + '<b>' + r.total + '<\/b> wrong form' + (r.total === 1 ? '' : 's') + ' in ' + escapeHtml(r.month)
+    + '<span style="margin-left:auto;display:flex;gap:6px;align-items:center;"><span style="font-size:0.8rem;color:' + (r.enabled ? '#15803d' : '#8a4d05') + ';">Automatic check: ' + (r.enabled ? 'ON (every hour)' : 'OFF') + '<\/span>'
+    + '<button type="button" style="' + btn + '" onclick="wfCheck(this)">Check now (nothing is sent)<\/button>'
+    + '<button type="button" style="' + btn + '" onclick="wfAuto(' + (!r.enabled) + ', this)">' + (r.enabled ? 'Turn off' : 'Turn on') + '<\/button><\/span><\/div>';
+  h += '<div style="font-size:0.8rem;color:#596275;margin-bottom:10px;">Teachers fill the migration form for a course change only. A form with any other reason, or with a JLID that matches no learner, is flagged, the person is emailed (CLS and TP copied) and the ticket is cancelled.<\/div>';
+  h += '<div id="wfPreview">' + _wfPreviewHtml() + '<\/div>';
+  h += r.teachers.length ? '<table style="width:100%;border-collapse:collapse;font-size:0.86rem;"><tr style="text-align:left;color:#596275;"><th style="padding:6px 8px;">Teacher<\/th><th style="padding:6px 8px;">Wrong forms<\/th><th style="padding:6px 8px;">Not a course change<\/th><th style="padding:6px 8px;">Bad JLID<\/th><th style="padding:6px 8px;">CLS<\/th><th style="padding:6px 8px;">TP<\/th><\/tr>'
+    + r.teachers.map(function(t, i) {
+      return '<tr style="border-top:1px solid #e2e8f0;cursor:pointer;" onclick="var d=document.getElementById(\'wfT' + i + '\');d.style.display=d.style.display?\'\':\'none\'"><td style="padding:7px 8px;font-weight:600;">' + escapeHtml(t.teacher) + '<\/td><td style="padding:7px 8px;">' + t.count + '<\/td><td style="padding:7px 8px;">' + t.wrongReason + '<\/td><td style="padding:7px 8px;">' + t.badJlid + '<\/td><td style="padding:7px 8px;">' + escapeHtml(t.cls || '') + '<\/td><td style="padding:7px 8px;">' + escapeHtml(t.tp || '') + '<\/td><\/tr>'
+        + '<tr id="wfT' + i + '" style="display:none;"><td colspan="6" style="padding:4px 8px 10px 20px;color:#334155;">' + t.items.map(function(x) {
+            return '<div>' + escapeHtml(x.raised) + ' · <a target="_blank" href="' + escapeHtml(x.link) + '">' + escapeHtml(x.learner) + ' ' + escapeHtml(x.jlid) + '<\/a> · ' + escapeHtml(x.problem) + (x.cancelled === 'Yes' ? ' · cancelled' : '') + '<\/div>';
+          }).join('') + '<\/td><\/tr>';
+    }).join('') + '<\/table>'
+    : '<div style="padding:14px;color:#596275;">No wrong forms recorded for ' + escapeHtml(r.month) + '.<\/div>';
+  box.innerHTML = h;
+}
+function _wfPreviewHtml() {
+  var p = _wfPreview;
+  if (!p) return '';
+  if (p.loading) return '<div style="padding:8px;"><i class="fas fa-spinner fa-spin"><\/i> Looking at new tickets…<\/div>';
+  if (p.error) return '<div style="color:#b91c1c;padding:8px;">' + escapeHtml(p.error) + '<\/div>';
+  return '<div style="background:#f4f4f6;border-radius:10px;padding:10px 12px;margin-bottom:10px;"><b>' + p.checked + '<\/b> new ticket' + (p.checked === 1 ? '' : 's') + ' checked, <b>' + p.flagged.length + '<\/b> would be flagged.'
+    + p.flagged.map(function(f) { return '<div style="margin-top:4px;">' + escapeHtml(f.learner) + ' ' + escapeHtml(f.jlid) + ' · ' + escapeHtml(f.teacher) + ' · ' + escapeHtml(f.problems.join('; ')) + (f.willCancel ? ' · would be cancelled' : ' · already being worked on, left open') + '<\/div>'; }).join('') + '<\/div>';
+}
+function wfCheck(btn) {
+  btn.disabled = true; _wfPreview = { loading: true }; document.getElementById('wfPreview').innerHTML = _wfPreviewHtml();
+  google.script.run.withSuccessHandler(function(r) { _wfPreview = r; btn.disabled = false; document.getElementById('wfPreview').innerHTML = _wfPreviewHtml(); })
+    .withFailureHandler(function(e) { _wfPreview = { error: (e && e.message) || String(e) }; btn.disabled = false; document.getElementById('wfPreview').innerHTML = _wfPreviewHtml(); }).wrongFormPreview();
+}
+function wfAuto(on, btn) {
+  if (on && !confirm('Turn the automatic check on?\n\nEvery hour, new tickets filed from 15 Dec 2026 that are wrong will be emailed to the person who filled them (CLS and TP copied) and cancelled.')) return;
+  btn.disabled = true;
+  google.script.run.withSuccessHandler(function(r) { _wfData.enabled = !!(r && r.enabled); wfDraw(); })
+    .withFailureHandler(function(e) { btn.disabled = false; showToast('error', 'Not changed', (e && e.message) || String(e)); }).setWrongFormAuto(on);
 }
 
 function triOpen(jlid) { _triStage = ''; _triDueFilter = ''; _triSelJlid = jlid; triSetView('list'); triRender(); }
@@ -26098,6 +26239,7 @@ function tpwApplyRoleUI() {
     if (isTP) { if (!allowed[m.dataset.page]) { m.style.display = 'none'; m.setAttribute('data-tpw-hidden', '1'); } else m.style.display = 'flex'; }
     else if (m.getAttribute('data-tpw-hidden')) { m.style.display = ''; m.removeAttribute('data-tpw-hidden'); }
   });
+  var sopLink = document.getElementById('sopFooterLink'); if (sopLink) sopLink.style.display = isTP ? 'none' : '';
   document.querySelectorAll('.sidebar-menu .sidebar-section-label').forEach(function(l) {
     if (isTP) { var _lt = l.textContent.trim(); if (_lt !== 'Tools' && _lt !== 'Data' && _lt !== 'Overview') { l.style.display = 'none'; l.setAttribute('data-tpw-hidden', '1'); } }
     else if (l.getAttribute('data-tpw-hidden')) { l.style.display = ''; l.removeAttribute('data-tpw-hidden'); }

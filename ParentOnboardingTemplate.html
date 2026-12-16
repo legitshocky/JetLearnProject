@@ -220,7 +220,7 @@
                 <v:fill type="tile" src="https://i.postimg.cc/qMp3XvgW/Light.png" color="#f8f9fa" />
                 <v:textbox inset="0,0,0,0">
               <![endif]-->
-              <div class="sketch-overlay-light mobile-p-20" style="background-color: rgba(255, 255, 255, 0.92); border-radius: 0; padding: 50px 30px;">
+              <div class="sketch-overlay-light mobile-p-20" style="background-color: rgba(255, 255, 255, 0.96); border-radius: 0; padding: 50px 30px;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                   <tr>
                     <td align="center" style="padding-bottom: 40px;">
@@ -237,42 +237,42 @@
                         <tr>
                           <!-- Course Details Card -->
                           <td class="mobile-stack-card has-mb" width="48%" style="vertical-align: top; padding-right: 15px;">
-                            <div class="card" style="padding: 30px; height: 100%; box-sizing: border-box;">
+                            <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 30px; height: 100%; box-sizing: border-box;">
                               <h3 class="dark-mode-text" style="color: #000000; font-size: 20px; font-weight: 700; margin: 0 0 25px 0;">
                                 <span style="display: inline-block; width: 8px; height: 8px; background: #f7d317; border-radius: 50%; margin-right: 10px; vertical-align: middle;"></span>Course Details
                               </h3>
                               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Student Name</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= data.learnerName ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= data.learnerName ?></td>
                                 </tr>
                                 <? if (v.ageText) { ?>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Age</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.ageText ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.ageText ?></td>
                                 </tr>
                                 <? } ?>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Teacher</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.teacher ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.teacher ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Course</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.course ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.course ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Total Sessions</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.sessionsText ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.sessionsText ?></td>
                                 </tr>
                                 <? if (v.invoiceAttached) { ?>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Invoice &amp; Payment Plan</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">Attached</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">Attached</td>
                                 </tr>
                                 <? } ?>
                                 <tr>
                                   <td class="dark-mode-text" style="padding: 14px 0 0 0; font-weight: 600; font-size: 14px; color: #000000;">Progress Reviews</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0 0 0; color: #666666; text-align: right; font-size: 14px;">Every 11th class</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0 0 0; color: #3f3f46; text-align: right; font-size: 14px;">Every 11th class</td>
                                 </tr>
                               </table>
                             </div>
@@ -280,23 +280,23 @@
                           
                           <!-- Class Schedule Card -->
                           <td class="mobile-stack-card" width="48%" style="vertical-align: top; padding-left: 15px;">
-                            <div class="card" style="padding: 30px; height: 100%; box-sizing: border-box;">
+                            <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 30px; height: 100%; box-sizing: border-box;">
                               <h3 class="dark-mode-text" style="color: #000000; font-size: 20px; font-weight: 700; margin: 0 0 25px 0;">
                                 <span style="display: inline-block; width: 8px; height: 8px; background: #f7d317; border-radius: 50%; margin-right: 10px; vertical-align: middle;"></span>Class Schedule
                               </h3>
                               <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Starting Date</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.startDate ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.startDate ?></td>
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Class Timings</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= v.timingsHtml ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?!= v.timingsHtml ?></td>
                                 </tr>
                                 <? if (v.endDate) { ?>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">Plan Valid Till</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.endDate ?></td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;"><?= v.endDate ?></td>
                                 </tr>
                                 <? } ?>
                                 <tr class="dark-mode-border">
@@ -309,11 +309,11 @@
                                 </tr>
                                 <tr class="dark-mode-border">
                                   <td class="dark-mode-text" style="padding: 14px 0; font-weight: 600; border-bottom: 1px solid #e5e5e5; font-size: 14px; color: #000000;">System Required</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #666666; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">Laptop/Desktop</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0; color: #3f3f46; border-bottom: 1px solid #e5e5e5; text-align: right; font-size: 14px;">Laptop/Desktop</td>
                                 </tr>
                                 <tr>
                                   <td class="dark-mode-text" style="padding: 14px 0 0 0; font-weight: 600; font-size: 14px; color: #000000;">Internet Speed</td>
-                                  <td class="dark-mode-light-text" style="padding: 14px 0 0 0; color: #666666; text-align: right; font-size: 14px;">Min 50 Mbps</td>
+                                  <td class="dark-mode-light-text" style="padding: 14px 0 0 0; color: #3f3f46; text-align: right; font-size: 14px;">Min 50 Mbps</td>
                                 </tr>
                               </table>
                             </div>
@@ -374,7 +374,7 @@
                         </td>
 
                         <td class="mobile-stack-card" width="58%" valign="top" style="padding-left: 15px;">
-                          <div class="card" style="padding: 26px 28px;">
+                          <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 26px 28px;">
                             <h3 class="dark-mode-text" style="color: #000000; font-size: 20px; font-weight: 700; margin: 0 0 18px 0;">
                               <span style="display: inline-block; width: 8px; height: 8px; background: #f7d317; border-radius: 50%; margin-right: 10px; vertical-align: middle;"></span>What you can do
                             </h3>
@@ -429,21 +429,21 @@
                     <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
                       <tr>
                         <td class="mobile-stack-card has-mb" width="33%" valign="top" style="padding-right: 8px;">
-                          <div class="card" style="padding: 22px 20px;">
+                          <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 22px 20px;">
                             <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">1</td></tr></table>
                             <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Sign in</p>
                             <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;">Open the app and enter the mobile number you registered with. A one-time code arrives by SMS.</p>
                           </div>
                         </td>
                         <td class="mobile-stack-card has-mb" width="34%" valign="top" style="padding: 0 4px;">
-                          <div class="card" style="padding: 22px 20px;">
+                          <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 22px 20px;">
                             <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">2</td></tr></table>
                             <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Add it to your phone</p>
                             <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;"><strong>Android:</strong> Profile &rarr; Install App.<br><strong>iPhone:</strong> Share &rarr; Add to Home Screen.</p>
                           </div>
                         </td>
                         <td class="mobile-stack-card" width="33%" valign="top" style="padding-left: 8px;">
-                          <div class="card" style="padding: 22px 20px;">
+                          <div class="card" style="background-color: #ffffff; border-radius: 12px; border-top: 4px solid #f7d317; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 22px 20px;">
                             <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 10px;"><tr><td align="center" class="on-yellow" style="width: 30px; height: 30px; background: #f7d317; border-radius: 15px; font-size: 14px; font-weight: 800; color: #000000;" bgcolor="#f7d317">3</td></tr></table>
                             <p class="dark-mode-text" style="margin: 0 0 4px 0; font-weight: 700; font-size: 15px; color: #000000;">Manage with ease</p>
                             <p class="dark-mode-light-text" style="margin: 0; font-size: 13px; line-height: 1.55; color: #666666;">More than one learner? Use <em>Switch Course</em> on the Profile page to move between them.</p>

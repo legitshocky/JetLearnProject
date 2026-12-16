@@ -1014,7 +1014,7 @@ function sendMigrationEmail(data, attachments = []) {
                 const noteText = 'Certificate Sent\n'
                   + '--------------------\n'
                   + 'Learner : ' + data.learner + '\n'
-                  + 'Course  : ' + data.course + '\n'
+                  + 'Course  : ' + (data.completedCourseForCert || data.course) + '\n'
                   + 'Emailed : ' + certParentEmail + '\n'
                   + 'Sent by : ' + (data.performedBy || 'CLS') + '\n'
                   + 'Date    : ' + new Date().toDateString()

@@ -511,20 +511,15 @@
 
         <!-- Launcher grid — default landing view for New Communication -->
         <div class="comm-launcher-grid" id="commLauncherGrid">
-          <button type="button" class="comm-launcher-card" onclick="switchCommunicationTab('onboarding')">
+          <button type="button" class="comm-launcher-card" onclick="switchCommunicationTab('onboardingParent')">
             <div class="comm-launcher-icon"><i class="fas fa-user-plus"></i></div>
-            <h3>New Learner Onboarding</h3>
-            <p>Welcome email, teacher assignment and class schedule for a new learner.</p>
+            <h3>Parent Welcome &amp; Invoice</h3>
+            <p>New learner: email the parent the class details, plan and invoice.</p>
           </button>
           <button type="button" class="comm-launcher-card" onclick="switchCommunicationTab('migration')">
             <div class="comm-launcher-icon"><i class="fas fa-random"></i></div>
             <h3>Learner Migration</h3>
             <p>Move a learner to a new teacher and notify both sides.</p>
-          </button>
-          <button type="button" class="comm-launcher-card" onclick="switchCommunicationTab('onboardingParent')">
-            <div class="comm-launcher-icon"><i class="fas fa-file-invoice-dollar"></i></div>
-            <h3>Onboarding Email &amp; Invoice Generator</h3>
-            <p>Full onboarding with plan, subscription and invoice details.</p>
           </button>
           <button type="button" class="comm-launcher-card" onclick="switchCommunicationTab('installation')">
             <div class="comm-launcher-icon"><i class="fas fa-download"></i></div>
@@ -541,13 +536,17 @@
         <div id="commPanelsWrapper">
           <div class="comm-panel-header">
             <button id="commPanelCloseBtn" onclick="commClosePanel()"><i class="fas fa-arrow-left"></i> New Communication</button>
-            <h2 id="commPanelTitle">New Learner Onboarding</h2>
+            <h2 id="commPanelTitle">New Communication</h2>
+          </div>
+          <div id="onbToggle" role="group" aria-label="Who is this email for?" style="display:none;gap:8px;margin:0 0 14px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" data-onb="onboardingParent" onclick="switchCommunicationTab('onboardingParent')">To parent: welcome &amp; invoice</button>
+            <button type="button" class="btn btn-sm" data-onb="onboarding" onclick="switchCommunicationTab('onboarding')">To teacher: new learner details</button>
           </div>
 
         <!-- Onboarding Tab -->
         <div id="onboardingTab" class="tab-content active">
           <div class="form-container form-container-wide">
-            <h2 class="form-title">New Learner Onboarding Details</h2>
+            <h2 class="form-title">New Learner Details for the Teacher</h2>
             <form id="onboardingForm">
               <div class="formc-shell">
                 <div class="formc-rail">
@@ -682,12 +681,14 @@
                 <div style="display:flex;align-items:center;gap:0.5rem;">
                   <button type="button" id="triViewList" onclick="triSetView('list')" style="border:1px solid #16181d;border-radius:8px;padding:6px 12px;font-size:0.86rem;font-weight:600;cursor:pointer;background:#16181d;color:#fff;">Tickets</button>
                   <button type="button" id="triViewOverview" onclick="triSetView('overview')" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:0.86rem;font-weight:600;cursor:pointer;background:#fff;color:#16181d;">Daily overview</button>
+                  <button type="button" id="triViewForms" onclick="triSetView('forms')" style="border:1px solid #e2e8f0;border-radius:8px;padding:6px 12px;font-size:0.86rem;font-weight:600;cursor:pointer;background:#fff;color:#16181d;">Form quality</button>
                   <button type="button" onclick="triLoad(true)" title="Refresh" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#17171c;cursor:pointer;"><i class="fas fa-sync-alt"></i></button>
                   <button type="button" onclick="triToggleCard()" id="triToggleBtn" title="Collapse / expand" style="background:none;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:0.86rem;color:#64748b;cursor:pointer;"><i class="fas fa-chevron-up"></i></button>
                 </div>
               </div>
               <div id="triBodyWrap" style="padding:12px 14px;">
                 <div id="triOverview" style="display:none;"></div>
+                <div id="triForms" style="display:none;"></div>
                 <div id="triListView">
                 <div id="triGrid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,360px);gap:14px;align-items:start;">
                   <div class="tri-lane">
@@ -1181,7 +1182,7 @@
          <input type="hidden" id="onboardingParentDealId">
         <div id="onboardingParentTab" class="tab-content">
             <div class="form-container form-container-wide">
-            <h2 class="form-title">Onboarding Email & Invoice Generator</h2>
+            <h2 class="form-title">Parent Welcome & Invoice</h2>
             <form id="onboardingParentEmailForm">
               <div class="formc-shell">
                 <div class="formc-rail">
@@ -5739,6 +5740,42 @@
       <?!= include('AI'); ?>
 
 <!-- My Profile Page -->
+      <style>
+        /* Reading an SOP: only the SOP scrolls, the footer stays at the bottom. */
+        html:has(body.sop-reading #sopPage.active), body.sop-reading:has(#sopPage.active) { overflow:hidden !important; }
+        /* Pin the app to the window so anything below it in the page cannot push the footer up. */
+        body.sop-reading:has(#sopPage.active) #appContainer { position:fixed; inset:0; height:auto !important; }
+        body.sop-reading #appContainer:has(#sopPage.active) .main-content { height:100% !important; min-height:0; }
+        body.sop-reading .main-content:has(#sopPage.active) { overflow:hidden; }
+        body.sop-reading #sopPage.active { display:flex !important; flex-direction:column; flex:1 1 0; min-height:0; overflow:hidden; padding-bottom:0.75rem; animation:none; }
+        body.sop-reading #sopPage .header, body.sop-reading #sopPage .form-container p { display:none; }
+        body.sop-reading #sopPage #sopFrame { flex:1 1 0; min-height:0; }
+      </style>
+      <div id="sopPage" class="page-content" style="display:none;">
+        <div class="header"><h1 class="page-title">SOPs</h1></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:16px;">
+          <div class="form-container" style="margin:0;">
+            <h2 class="form-title" style="font-size:1.1rem;">Onboarding</h2>
+            <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:12px;">From payment received to learner onboarded.</p>
+            <button type="button" class="btn btn-primary btn-sm" data-sop-read onclick="sopOpen('onboarding', this)">Read</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="sopDownload('onboarding', this)">Download PDF</button>
+          </div>
+          <div class="form-container" style="margin:0;">
+            <h2 class="form-title" style="font-size:1.1rem;">Migration</h2>
+            <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:12px;">Moving a learner to a new teacher.</p>
+            <button type="button" class="btn btn-primary btn-sm" data-sop-read onclick="sopOpen('migration', this)">Read</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="sopDownload('migration', this)">Download PDF</button>
+          </div>
+          <div class="form-container" style="margin:0;">
+            <h2 class="form-title" style="font-size:1.1rem;">Kits and Gift Cards</h2>
+            <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:12px;">Kits we send, kits parents buy, and vouchers.</p>
+            <button type="button" class="btn btn-primary btn-sm" data-sop-read onclick="sopOpen('kits', this)">Read</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="sopDownload('kits', this)">Download PDF</button>
+          </div>
+        </div>
+        <iframe id="sopFrame" title="SOP" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="display:none;width:100%;border:1px solid #e2e8f0;border-radius:12px;background:#fff;"></iframe>
+      </div>
+
       <div id="profilePage" class="page-content" style="display: none;">
         <div class="header">
           <div>
@@ -5917,6 +5954,10 @@
         <div class="footer-item"><span>2026 &copy; JetLearn Operational Intelligence</span></div>
         <div class="footer-item"><i class="fas fa-rocket"></i> <a href="#" id="versionLink" style="color: inherit; text-decoration: none;">V<?= getAppVersion() ?></a></div>
         <div style="flex:1;"></div>
+        <div class="footer-item" id="sopFooterLink">
+          <a href="#" onclick="switchPage('sopPage'); return false;" style="color:var(--primary);text-decoration:none;font-weight:600;font-size:0.78rem;letter-spacing:.5px;text-transform:uppercase;">JetLearn SOP</a>
+          <span style="color:#d1d5db;margin:0 4px;">›</span>
+        </div>
         <div class="footer-item">
           <a href="#" onclick="showHelpPage('support'); return false;" style="color:var(--primary);text-decoration:none;font-weight:600;font-size:0.78rem;letter-spacing:.5px;text-transform:uppercase;">SUPPORT</a>
           <span style="color:#d1d5db;margin:0 4px;">›</span>

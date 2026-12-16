@@ -482,7 +482,8 @@ var MIG_AUTO = (function() {
       learner:                deal.learnerName || '',
       newTeacher:             newTeacher,
       oldTeacher:             oldTeacher,
-      course:                 course,
+      // Same as the manual form: for a course change the course on every message, email and note is the NEW one. The old one is kept for the certificate.
+      course:                 bookingCourse || course,
       bookingCourse:          bookingCourse,
       reasonOfMigration:      reason,
       confirmedFutureCourses: confirmedFutureCourses,
@@ -590,7 +591,7 @@ var MIG_AUTO = (function() {
     var plan = {
       learner: data.learner, jlid: data.jlid, reason: data.reasonOfMigration,
       oldTeacher: data.oldTeacher, newTeacher: data.newTeacher,
-      currentCourse: data.course, bookingCourse: data.bookingCourse, futureCourses: (data.confirmedFutureCourses || []).map(function(c) { return c.courseLabel; }),
+      currentCourse: data.completedCourseForCert || data.course, bookingCourse: data.bookingCourse, futureCourses: (data.confirmedFutureCourses || []).map(function(c) { return c.courseLabel; }),
       ticketSlotCET: data.ticketSessions || [], parentTimezone: data.parentIana || '', slotToTellParent: data.classSessions || [],
       sendsWhatsappToParent: !!data.sendWhatsappToParent, sendsEmailToTeacher: !!data.sendEmailToTeacher, sendsCertificate: !!data.sendCertificate,
       parentEmails: data.parentEmailTargets || [], migrationType: data.migrationType, clsManager: data.clsManager, jetGuide: data.jetGuide,
